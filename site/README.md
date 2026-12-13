@@ -33,9 +33,9 @@ node scripts/record_snake.mjs            # site/data/snake-replay.json (needs th
 
 `runs/`, `releases/` and `inference/` are the research tree's own files (the branches were
 consolidated into `main` on 2026-09-23); every number on the site traces to a file there.
-`scripts/sync_research.sh` pulls whatever the buffalo worktree has benched since its last
-commit and re-runs the two precompute scripts — use it rather than calling them by hand, or
-rows that only exist in buffalo get dropped from `site/data/`.
+`scripts/sync_research.sh` runs both precompute scripts from this checkout. Use a full clone for
+the historical timeline and run dates. Review new benchmark results and add them under
+`runs/` before regenerating the site data.
 
 ## Styles
 

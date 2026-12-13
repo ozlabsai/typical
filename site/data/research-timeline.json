@@ -145,6 +145,6 @@
     }
   ],
   "run_count": 92,
-  "run_count_source": "git ls-tree --name-only gpu-runpod-full-experiment:runs | grep -v -E '^(probe_|jev_|bench_|zs_|smoke|dump_|leak_|kb_)' | grep -v '\\.json$' | wc -l -- this worktree only checks out a subset of runs/, so the count is read from the source branch's tree, not the local directory",
+  "run_count_source": "runs/ at 764198efe274436a69162ca60e0ecda6830586a2, excluding probe, Jev, bench, zero-shot, smoke, dump, leak, and KB directories and JSON files",
   "lineage_note": "ts1c (typical-small v2, shipped 2026-09-23) has no JevBench point: runs/jev_native_ts1c/ does not exist. The .708 quoted for it elsewhere is ts1c_tap17's standard accuracy."
 }
