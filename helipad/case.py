@@ -29,11 +29,11 @@ COMPASS = ("north", "north-east", "east", "south-east", "south", "south-west", "
 RINGS = (("very_low_10", 1.2, 4.5, 10), ("low_50", 4.5, 24, 50), ("high_300", 24, 76, 300))
 RING_ITEMS = frozenset(k for k, *_ in RINGS)
 PAD_HALF = 17.5
-DEFAULT_CAP = 9    # with ZONE_CAP, the worst case (tests/test_helipad_case.py::_worst) is 961 Qwen3.5 tokens with the
-ZONE_CAP = 4       # longest query (< 1,000); >= 3 keeps one deciding zone per item (minefield_500, high_300, zones)
+DEFAULT_CAP = 8    # with ZONE_CAP, the worst case (tests/test_helipad_case.py::_worst) stays under 1,000 Qwen3.5 tokens
+ZONE_CAP = 3       # with the longest query; 3 keeps one deciding zone per item (minefield_500, high_300, zones)
 DISTS = tuple(r for *_, r in RINGS) + (300 + PAD_HALF, 500, 1000 - PAD_HALF, 1000)   # rings, HV corridor, minefield, ultra
 ZONE_NAMES = {"firing_zone": "firing zone", "military_area": "military area", "nature_reserve": "nature reserve or park",
-              "minefield": "minefield", "hv_corridor": "planned high-voltage corridor (TAMA 10)"}
+              "minefield": "minefield", "hv_corridor": "planned HV corridor (TAMA 10)"}
 
 
 def label(status: str) -> str:
@@ -194,31 +194,63 @@ def _height(o: Obstacle) -> str:
 
 
 def _where(bearing: int | None) -> str:
-    return "direction unknown" if bearing is None else f"{compass(bearing)} {bearing}°"
+    return "direction unknown" if bearing is None else compass(bearing)   # no degrees: no rule reads them, digits cost tokens
 
 
-def _obstacle_line(o: Obstacle) -> str:
-    dist = ["inside the pad" if o.in_pad else f"{_num(o.dist_edge_m)} m from pad edge"]
+# The limit each relation names; tests parse these. The inside/outside word is always the rule's own comparison.
+LIMIT_NAME = {"pad": "rotor limit", "very_low_10": "very-low-obstacle ring 10 m", "low_50": "low-obstacle ring 50 m",
+              "high_300": "high-obstacle ring 300 m", "ultra_1km": "ultra-high 1 km from touchdown",
+              "low_wires": "wire limit 50 m", "minefield_500": "minefield limit 500 m"}
+
+
+def _rel(name: str, x: float, limit: float, hit: bool, words=("inside", "outside")) -> str:
+    """'<limit>: inside by 12.4 m': the margin at the printed value's own precision, so it never rounds the other way."""
+    return f"{name}: {words[not hit]} by {_num(round(abs(limit - x), 6))} m"
+
+
+def relations(o: Obstacle, rotor: float) -> list[str]:
+    """This obstacle against every limit helipad.rules.triggers applies to it, decided by the same comparisons: the map
+    step does the geometry. The ring is the one of the printed height's class ("treated as" for unknown heights)."""
+    out = []
+    if o.in_pad:
+        out.append(_rel(f"{LIMIT_NAME['pad']} {_num(rotor)} m", o.height_m, rotor, o.height_m > rotor, ("above", "within")))
+    elif ring := next(((k, r) for k, lo, hi, r in RINGS if lo <= o.height_m < hi), None):
+        out.append(_rel(LIMIT_NAME[ring[0]], o.dist_edge_m, ring[1], o.dist_edge_m < ring[1]))
+    elif o.height_m < RINGS[0][1]:
+        out.append("no ring (under 1.2 m)")
     if o.height_m >= 76:
-        dist.append(f"{_num(center_dist(o))} m from touchdown")
-    return " | ".join([o.label, _height(o), *dist, _where(o.bearing), o.source])
+        out.append(_rel(LIMIT_NAME["ultra_1km"], center_dist(o), 1000, center_dist(o) <= 1000))
+    if o.kind == "wire":
+        out.append(_rel(LIMIT_NAME["low_wires"], o.dist_edge_m, 50, o.in_pad or o.dist_edge_m < 50))
+    return out
+
+
+def _obstacle_line(o: Obstacle, rotor: float) -> str:
+    dist = "inside the pad" if o.in_pad else f"{_num(o.dist_edge_m)} m from pad edge"
+    return " | ".join([o.label, _height(o), dist, *relations(o, rotor), _where(o.bearing), o.source])
 
 
 def _zone_line(z: Zone) -> str:
     where = "pad touches or is inside it" if z.inside_pad else f"within {_num(z.dist_center_m)} m of touchdown | {_where(z.bearing)}"
+    if z.kind == "minefield":
+        where += " | " + _rel(LIMIT_NAME["minefield_500"], z.dist_center_m, 500, z.dist_center_m <= 500)
+    elif z.kind == "hv_corridor":   # 300 m from the pad edge = 317.5 m from touchdown
+        where += " | " + _rel(LIMIT_NAME["high_300"], z.dist_center_m, 300 + PAD_HALF, z.dist_center_m - PAD_HALF < 300)
     return f"Zone: {ZONE_NAMES.get(z.kind, z.kind)} | {where}"
 
 
 def render_case(c: SiteCase, cap: int = DEFAULT_CAP) -> str:
     """Fixed lines, then zones, then obstacles (relevant first), so right-truncation can only cut far obstacles."""
+    from helipad.rules import AIRCRAFT
     c = visible(c, cap)
+    rotor = AIRCRAFT[c.aircraft]["rotor"]
     lines = [f"Aircraft: {c.aircraft}",
              f"Touchdown: moved {c.shift['m']} m {c.shift['dir']} of the pin" if c.shift else "Touchdown: pin",
              "Slope: not available" if c.slope_deg is None else f"Slope in pad: {_num(c.slope_deg)}° (±{_num(c.slope_unc_deg)}°)"]
     cn = c.canopy
     lines.append("Tree canopy: not available" if not cn else
                  f"Tree canopy: pad max {_num(cn['pad_max_m'])} m{' (above the rotor limit)' if cn.get('pad_over_rotor') else ''}; "
-                 f"within 10 m {_num(cn['max_10_m'])} m; within 50 m {_num(cn['max_50_m'])} m (2009–2020 layer)")
+                 f"within 10 m {_num(cn['max_10_m'])} m; within 50 m {_num(cn['max_50_m'])} m")
     lines.append(f"Dust: {c.dust}" if c.dust else "Dust: not assessed")
     lines.append({"clear": "Belly area: clear", "obstacles": "Belly area: has obstacles"}.get(c.belly, "Belly area: not assessed"))
     lines.append(f"Zones layer (GovMap): {'available' if c.govmap_ok else 'not available'}")
@@ -226,9 +258,9 @@ def render_case(c: SiteCase, cap: int = DEFAULT_CAP) -> str:
         lines.append("Planned HV corridors layer (TAMA 10): not available")
     if c.core_missing:
         lines.append("Missing core data: " + ", ".join(m.upper() for m in c.core_missing))
-    lines.append("Not available from any map layer: low wires, minefields.")
+    lines.append("No map layer has low wires or minefields.")
     lines += [_zone_line(z) for z in c.zones]
     if c.obstacles:
-        lines.append("Obstacles (what | height | distance | direction | source):")
-        lines += [_obstacle_line(o) for o in c.obstacles]
+        lines.append("Obstacles (deciding first):")
+        lines += [_obstacle_line(o, rotor) for o in c.obstacles]
     return "\n".join(lines)

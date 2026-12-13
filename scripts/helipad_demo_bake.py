@@ -34,6 +34,14 @@ def fetch_satellite(lat: float, lon: float, half_m: float, path: Path, px: int =
         path.write_bytes(r.read())
 
 
+def expert_record(site: dict) -> dict | None:
+    """The expert's call with the reason in both languages (the Hebrew is the expert's own wording, when recorded)."""
+    if not site.get("expert"):
+        return None
+    en = site.get("expert_reason") or ""
+    return {"call": site["expert"], "reason": {"en": en, "he": site.get("expert_reason_he") or en}}
+
+
 def pred_key(scored: dict, site: dict) -> str | None:
     """Scored files key real sites by public id (since the privacy scrub) or, in older runs, by name."""
     return next((k for k in (site["public_id"], site["name"]) if k in scored), None)
@@ -100,8 +108,7 @@ def main() -> None:
         if full is not None and f"{pid}+video(student)" in vision["scores"]:
             pred, case = vision["scores"][f"{pid}+video(student)"], full
             frames = _site_frames(pid, vision["cases"][pid]["videos"], vision, out, a.frames_per_site)
-        expert = ({"call": s["expert"], "reason": {"en": s.get("expert_reason") or "", "he": s.get("expert_reason") or ""}}
-                  if s.get("expert") else None)
+        expert = expert_record(s)
         rec = site_record(pid, {"en": s.get("name_en") or pid, "he": s["name"]}, s["round"], expert,
                           case, pred["items"], pred["verdict"], f"img/{pid}_sat.jpg", a.half_width, frames)
         (out / "sites" / f"{pid}.json").write_text(json.dumps(rec, ensure_ascii=False, indent=1))

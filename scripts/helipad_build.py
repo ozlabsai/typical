@@ -5,8 +5,9 @@ train / val / eval/import_oneliner (rule holdout; the pod's base-vs-tuned reveal
 helipad.generate with distinct seeds. eval/helipad_real holds every fetched real site labelled by the rules on its lz_check
 case. eval/helipad_expert holds the September verdict rows with the expert's call (plus soft item rows from expert_items);
 sites whose OSM or DEM fetch failed are left out of both. eval/helipad_contrast holds minimal pairs (`<case>~k` varies one
-thing from `<case>`), eval/helipad_norule the same questions with the rule text removed. Every file is shuffled (seeded);
-an empty eval file is skipped because the pod job dies on one.
+thing from `<case>`), eval/helipad_norule the same questions with the rule text removed, eval/helipad_video held-out
+cases where a video finding decides an item or is shown clearing one (helipad.generate.video_role). Every file is
+shuffled (seeded); an empty eval file is skipped because the pod job dies on one.
 
 uv run scripts/helipad_build.py [--n-train 6000 --n-val 600 --n-holdout 600 --seed 0 --sites-json $HELIPAD_PRIVATE/sites.json]
 """
@@ -23,12 +24,12 @@ sys.path.insert(0, str(ROOT))
 from helipad.case import render_case, visible  # noqa: E402
 from helipad.contrast import minimal_pairs  # noqa: E402
 from helipad.from_lz import case_from_lz  # noqa: E402
-from helipad.generate import sample_balanced  # noqa: E402
+from helipad.generate import sample_balanced, video_role  # noqa: E402
 from helipad.paths import SITES_JSON, require  # noqa: E402
 from helipad.rows import case_rows  # noqa: E402
 from scripts.helipad_sites import is_complete  # noqa: E402
 
-N_CONTRAST, N_NORULE = 300, 200
+N_CONTRAST, N_NORULE, N_VIDEO = 300, 200, 200
 
 
 def _write(path: Path, rows: list[dict], rng: random.Random) -> None:
@@ -70,9 +71,13 @@ def main(argv: list[str] | None = None) -> None:
     val = _rows(val_cases, a.seed + 1)
     seen |= {r["state"] for r in val}
     hold_cases = _split(a.n_holdout, a.seed + 2, seen)
+    hold = _rows(hold_cases, a.seed + 2)
+    seen |= {r["state"] for r in hold}
+    video_cases = [c for c in _split(5 * N_VIDEO, a.seed + 4, seen) if video_role(c)][:N_VIDEO]
     _write(out / "train.jsonl", train, rng)
     _write(out / "val.jsonl", val, rng)
-    _write(out / "eval/import_oneliner.jsonl", _rows(hold_cases, a.seed + 2), rng)
+    _write(out / "eval/import_oneliner.jsonl", hold, rng)
+    _write(out / "eval/helipad_video.jsonl", _rows(video_cases, a.seed + 4), rng)
 
     pool = rng.sample(hold_cases, len(hold_cases))
     variants = minimal_pairs(pool, rng)[:N_CONTRAST]

@@ -45,9 +45,18 @@ describe("i18n", () => {
         ...s.findings.zones.map((z: { kind: string }) => [en.zones, z.kind]),
         ...s.conditions.map((c: string) => [en.conditions, c]),
         ...s.prep.map((c: string) => [en.prep, c]),
-        ...Object.keys(s.findings.layers).map((k) => [en.layers, k]),
+        ...Object.keys(s.findings.layers).flatMap((k) => [[en.sourceName, k], [en.sourceOff, k], [en.sourceWhy, k]]),
       ];
       for (const [map, id] of need) expect(map[id], `${f}: ${id}`).toBeTruthy();
+    }
+  });
+});
+
+describe("protocol floor copy", () => {
+  it("both languages explain a status the protocol rule raised", () => {
+    for (const d of [en, he]) {
+      expect(d.ui.floorBadge).toMatch(/\S/);
+      expect(d.ui.floorNote).toContain("{model}");
     }
   });
 });

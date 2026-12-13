@@ -23,6 +23,7 @@ from scripts.helipad_score import CLEAR_FAMILIES, _cases, _split, preds_from_cas
 
 GRID = [round(0.01 * i, 2) for i in range(1, 51)]
 FILES = ("import_oneliner.jsonl", "helipad_contrast.jsonl", "helipad_real.jsonl")
+VIDEO = "helipad_video.jsonl"   # reported too when the scored run has it (Plan 3 on)
 
 
 def cautious(meta: dict, pred: dict, tau: float) -> dict:
@@ -78,7 +79,7 @@ def main() -> None:
     a = ap.parse_args()
     scored = json.loads(Path(a.scored).read_text())
     data = {}
-    for f in FILES:
+    for f in FILES + ((VIDEO,) if VIDEO in scored else ()):
         rows = [json.loads(line) for line in open(Path(a.eval_dir) / f)]
         data[f] = preds_from_cases(rows, scored[f]["cases"])
     if any(p.get("probs") is None for _, ps in data.values() for p in ps):
@@ -89,7 +90,7 @@ def main() -> None:
     test_rows, test_preds = [r for r, _ in pairs if id(r) not in fit_ids], [p for r, p in pairs if id(r) not in fit_ids]
     tau, fit_rep = fit_tau(fit_rows, fit_preds, a.target)
     sets = {"holdout_fit": (fit_rows, fit_preds), "holdout_test": (test_rows, test_preds),
-            "contrast": data[FILES[1]], "real": data[FILES[2]]}
+            "contrast": data[FILES[1]], "real": data[FILES[2]], **({"video": data[VIDEO]} if VIDEO in data else {})}
     out = {"tau": tau, "target": a.target,
            "argmax": {k: _summary(evaluate(r, p, 1.01)) for k, (r, p) in sets.items()},   # tau > 1: nothing flagged
            "cautious": {k: _summary(evaluate(r, p, tau)) for k, (r, p) in sets.items()},

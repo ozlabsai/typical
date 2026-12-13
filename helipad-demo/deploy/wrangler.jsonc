@@ -1,0 +1,12 @@
+{
+  // The helipad desk as a static site (npm run build:static writes ../out from HELIPAD_DEMO_DATA), behind a
+  // shared-password Worker. Free plan: Workers + static assets. Password: wrangler secret put DEMO_PASSWORD.
+  "name": "typical-helipad",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-10-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "typical-helipad.ozlabs.ai", "custom_domain": true }],
+  "assets": { "directory": "../out", "binding": "ASSETS", "run_worker_first": true, "not_found_handling": "404-page" },
+  "observability": { "enabled": true }
+}

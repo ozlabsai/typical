@@ -10,6 +10,7 @@ deletes orphaned <POD_PREFIX>* pods and fails the status of a job whose process 
 Needs: runpodctl configured (`runpodctl config --apiKey "$RUNPOD_API_KEY"` also creates the ~/.runpod/ssh key this uses), and HF_TOKEN
 (env, else the `hf auth login` cache). Data dir: TYPICALLY_DATA, else .context/typically.
 """
+import itertools
 import json
 import math
 import os
@@ -34,6 +35,9 @@ NOT_SHIPPED = ("site/", "figures/", "paper/", "blog/", "docs/", "vendor/")   # p
 POLL_S, READY_S, DEADLINE_S, STALE_S = 20, 300, 75 * 60, 90 * 60   # DEADLINE_S / STALE_S are the small base's; x BASES[base]["scale"]
 WAIT_CAP_S = 3 * READY_S   # readiness wait incl. time lost to a failing RunPod API (which does not count against READY_S of boot)
 RETRY_S = (5, 15, 30)   # backoff between the attempts of one RunPod API call (4 attempts)
+# the job runs on this machine: a laptop's network drop (Wi-Fi, sleep, DNS) must not kill a 3 h run or strand a billing pod
+POLL_GRACE_S, DELETE_GRACE_S = 20 * 60, 30 * 60
+OFFLINE = re.compile(r"Network is unreachable|Could not resolve hostname|no such host|nodename nor servname")
 PROVIDER_DOWN = "The GPU provider stopped responding."
 # RunPod's no-capacity errors ("There are no longer any instances available with the requested specifications", "There are no instances
 # currently available", "This machine does not have the resources to deploy your pod"); never a bare "unavailable" (HTTP 503 is a flaky API)
@@ -77,7 +81,12 @@ def check_stop(slug: str) -> None:
 
 _ACTIVE: dict[str, "Job"] = {}   # job_id -> Job running in THIS process; ponytail: reconcile assumes one process owns all <POD_PREFIX>* pods
 REMOTE = "/workspace/pcdm"
-JOB_SH = """trap 'echo $? > /workspace/job.exit' EXIT   # the poller reads the chain's exit code, not log text
+JOB_SH = """( set +e; t=0   # backstop if the job here never comes back: the pod deletes itself an hour after the run ends, or at the deadline
+  while [ ! -f /workspace/job.exit ] && [ $t -lt {limit} ]; do sleep 60; t=$((t + 60)); done
+  [ -f /workspace/job.exit ] && sleep 3600
+  export $(tr '\\0' '\\n' </proc/1/environ | grep -E '^RUNPOD_(POD_ID|API_KEY)=' | xargs)   # container env, not in ssh shells
+  runpodctl remove pod "$RUNPOD_POD_ID" || runpodctl pod delete "$RUNPOD_POD_ID" ) > /workspace/watchdog.log 2>&1 &
+trap 'echo $? > /workspace/job.exit' EXIT   # the poller reads the chain's exit code, not log text
 set -e
 export PATH=$HOME/.local/bin:$PATH UV_HTTP_TIMEOUT=300   # uv's 30s default timed out on a 567 MB cuBLAS wheel (2026-10-04)
 command -v uv >/dev/null || curl -LsSf https://astral.sh/uv/install.sh | sh
@@ -318,7 +327,9 @@ class Job:
             return self.gone
 
     def _delete(self) -> bool:
-        for wait in (*RETRY_S, None):
+        """Retries (backoff RETRY_S, then every RETRY_S[-1] s) until RunPod confirms the pod is gone, for DELETE_GRACE_S."""
+        end = time.monotonic() + DELETE_GRACE_S
+        for n in itertools.count():
             try:
                 ids = self.mine(_pods())
             except Exception as e:
@@ -335,8 +346,9 @@ class Job:
                     return True
             except Exception as e:
                 self.log(f"pod list failed: {e}")
-            if wait:
-                time.sleep(wait)
+            if time.monotonic() >= end:
+                break
+            time.sleep(RETRY_S[min(n, len(RETRY_S) - 1)])
         self.log(f"WARNING: pod may still be running ({self.name}, {self.pod_id}) - delete it by hand")
         return False
 
@@ -357,7 +369,7 @@ class Job:
         env, sh = self.tmp / "env", self.tmp / "job.sh"
         env.write_text(pod_env(self.slug, self.id))
         env.chmod(0o600)
-        sh.write_text(JOB_SH.format(REMOTE=REMOTE, slug=self.slug, base=self.base, steps=self.steps))
+        sh.write_text(JOB_SH.format(REMOTE=REMOTE, slug=self.slug, base=self.base, steps=self.steps, limit=int(self.limit_s())))
         addr = f"root@{self.host[0]}:"
         scp = ["scp", *SSH_OPTS, "-P", self.host[1]]
         self.ssh(f"mkdir -p {REMOTE}")
@@ -370,18 +382,19 @@ class Job:
         self.ssh("rm -f /workspace/job.exit; setsid nohup bash /workspace/job.sh > /workspace/job.log 2>&1 < /dev/null & echo $! > /workspace/job.pid")
 
     def poll(self):
-        bad = 0
+        down = None   # when the polls started failing
         while True:
             time.sleep(POLL_S)
             try:   # order matters: job.exit is written before the pid dies, so check it only once the pid is gone
                 out = self.ssh('if kill -0 "$(cat /workspace/job.pid)" 2>/dev/null; then echo ALIVE; elif [ -f /workspace/job.exit ]; '
                                'then echo EXIT $(cat /workspace/job.exit); else echo DEAD; fi; '
                                "grep -aE '^(\\[typically\\]|\\[gpu\\]|step [0-9])' /workspace/job.log | tail -n 3000; tail -n 100 /workspace/job.log", 90)
-                bad = 0
-            except (RuntimeError, subprocess.SubprocessError) as e:   # a dropped ssh must not kill a 20 minute run
-                bad += 1
-                self.log(f"poll failed ({bad}/3): {e}")
-                if bad >= 3:
+                down = None
+            except (RuntimeError, subprocess.SubprocessError) as e:   # a dropped network must not kill the run
+                # this machine offline: the pod trains on regardless, so wait (the deadline and the pod's own watchdog bound it)
+                down = None if OFFLINE.search(str(e)) else down or time.monotonic()
+                self.log(f"poll failed ({'this machine is offline' if down is None else f'{time.monotonic() - down:.0f}s of {POLL_GRACE_S}s grace'}): {e}")
+                if down is not None and time.monotonic() - down >= POLL_GRACE_S:
                     raise
                 continue
             (self.dir / "pod.log").write_text(out)

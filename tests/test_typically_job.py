@@ -1,6 +1,7 @@
 """scripts/typically_job.py orchestration + the /api/typically/train endpoints, with the subprocess layer faked. No network, no pods.
 uv run --with pytest --with fastapi --with httpx pytest tests/test_typically_job.py -q"""
 import json
+import subprocess
 import re
 import sys
 import tarfile
@@ -746,3 +747,56 @@ def test_research_step_counts_run_from_the_cli_with_a_deadline_that_scales(tmp_p
 def test_the_app_still_offers_only_the_product_step_counts():
     import typing
     assert set(typing.get_args(server.Settings.model_fields["steps"].annotation)) == {200, 400, 800}
+
+
+def ssh_down(clock, times=10**9, cost=90):
+    """fail_on for FakeCli: the status poll over ssh times out (costing `cost` s) the first `times` calls."""
+    n = [0]
+    def fail(argv):
+        if argv[0] == "ssh" and "job.pid" in argv[-1] and "kill" in argv[-1] and n[0] < times:
+            n[0] += 1
+            clock[0] += cost
+            return True
+    return fail
+
+
+def test_a_network_drop_shorter_than_the_grace_window_does_not_fail_the_run(env, monkeypatch, clock):
+    cli = use(monkeypatch, FakeCli(POLLS, fail_on=ssh_down(clock, times=8)))   # ~15 min of failed polls
+    tj.run(SLUG, lambda m: None)
+    assert tj.read_status(SLUG)["phase"] == "done" and cli.pods == []
+
+
+def test_a_network_drop_longer_than_the_grace_window_fails_and_deletes(env, monkeypatch, clock):
+    cli = use(monkeypatch, FakeCli(POLLS, fail_on=ssh_down(clock)))
+    tj.run(SLUG, lambda m: None)
+    assert tj.read_status(SLUG)["phase"] == "failed" and cli.deleted_ids() == {"pod1"} and cli.pods == []
+
+
+def test_delete_keeps_retrying_through_a_long_outage(env, monkeypatch, clock):
+    cli = use(monkeypatch, FakeCli(POLLS, fail_on=failing(clock, "delete", times=10)))   # ~15 min of DNS failures
+    tj.run(SLUG, lambda m: None)
+    st = tj.read_status(SLUG)
+    assert st["phase"] == "done" and st["events"][-1]["key"] != "gpu_off_unconfirmed" and cli.pods == []
+
+
+def offline(clock, minutes):
+    """fail_on for FakeCli: this machine has no network for `minutes` (each ssh poll fails as ssh does then)."""
+    end = clock[0] + minutes * 60
+    def fail(argv):
+        if argv[0] == "ssh" and "job.pid" in argv[-1] and "kill" in argv[-1] and clock[0] < end:
+            clock[0] += 5
+            raise RuntimeError("ssh -n failed (255): ssh: connect to host 1.2.3.4 port 2222: Network is unreachable")
+    return fail
+
+
+def test_this_machine_offline_longer_than_the_grace_window_waits_for_the_pod(env, monkeypatch, clock):
+    cli = use(monkeypatch, FakeCli(POLLS, fail_on=offline(clock, 60)))   # the pod trains on; only the deadline ends the wait
+    tj.run(SLUG, lambda m: None)
+    assert tj.read_status(SLUG)["phase"] == "done" and cli.pods == []
+
+
+def test_the_pod_deletes_itself_if_the_job_never_comes_back(tmp_path):
+    sh = tj.JOB_SH.format(REMOTE="/r", slug="s", base="small", steps=400, limit=4500)
+    assert "-lt 4500" in sh and "job.exit" in sh and "RUNPOD_POD_ID" in sh
+    (tmp_path / "job.sh").write_text(sh)
+    assert subprocess.run(["bash", "-n", str(tmp_path / "job.sh")]).returncode == 0
