@@ -17,7 +17,7 @@ import helipad_pod as hp  # noqa: E402
 import typically_job as tj  # noqa: E402
 
 EVAL = tj.REPO / ".context" / "typically" / "jobs" / "helipad" / "eval"
-FILES = ("helipad_real.jsonl", "helipad_expert.jsonl", "import_oneliner.jsonl", "helipad_contrast.jsonl")
+FILES = ("helipad_real.jsonl", "helipad_expert.jsonl", "import_oneliner.jsonl", "helipad_contrast.jsonl", "helipad_video.jsonl")
 SIGNALS = hp.SIGNALS
 RUN_S = 2 * 3600   # cap on setup + scoring (about 15 min today): a hung ssh can't hold the pod forever
 

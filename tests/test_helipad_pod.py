@@ -23,7 +23,9 @@ def env(tmp_path, monkeypatch):
     Path(f"{key}.pub").write_text("ssh-ed25519 AAAApublic me\n")
     monkeypatch.setattr(tj, "KEY", key)
     monkeypatch.setattr(tj, "TYPICALLY", tmp_path / "typ")
-    monkeypatch.setattr(tj.time, "sleep", lambda s: None)
+    t = [1000.0]   # fake clock: sleep advances it, so the time-bounded delete retry ends
+    monkeypatch.setattr(tj.time, "monotonic", lambda: t[0])
+    monkeypatch.setattr(tj.time, "sleep", lambda s: t.__setitem__(0, t[0] + s))
     monkeypatch.setenv("WANDB_API_KEY", "wandb_SECRET")
     monkeypatch.setenv("HF_TOKEN", "hf_SECRET_TOKEN")
     (tmp_path / "data").mkdir()

@@ -1,54 +1,113 @@
 "use client";
-import { Plus } from "lucide-react";
+// The app shell: the sites by round in a collapsible sidebar (on the right in Hebrew), and a header with the
+// breadcrumb, the language toggle and the theme toggle.
+import { Helicopter, MapPin, Moon, Plus, Sun } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useTheme } from "next-themes";
 import { LangToggle, useLang } from "@/components/lang";
-import { arrowNav, StatusDot, stColor } from "@/components/status";
+import { NewInspection } from "@/components/new-inspection";
+import { StatusBadge } from "@/components/status";
+import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
+import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
+import {
+  Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupLabel, SidebarHeader, SidebarInset, SidebarMenu,
+  SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarTrigger,
+} from "@/components/ui/sidebar";
 import type { Index } from "@/lib/protocol";
-import { cn } from "@/lib/utils";
 
 export function Desk({ index, children }: { index: Index; children: React.ReactNode }) {
-  const { d } = useLang();
+  const { d, lang } = useLang();
   const path = usePathname();
+  const current = path.match(/^\/sites\/([^/]+)/)?.[1];
+  const rounds = Map.groupBy(index.sites, (s) => s.round);
   return (
-    <div className="grid h-dvh grid-cols-[14.5rem_1fr] grid-rows-[3rem_1fr]">
-      <header className="col-span-2 flex items-center gap-4 border-b px-5">
-        <h1 className="text-[15px] font-semibold tracking-tight">{d.ui.appTitle}</h1>
-        <span className="text-xs text-muted-foreground">
-          <bdi>{index.model.name}</bdi> <span className="num">{index.model.version}</span>
-        </span>
-        <div className="ms-auto">
-          <LangToggle />
-        </div>
-      </header>
-      <nav aria-label={d.ui.siteList} className="flex min-h-0 flex-col border-e">
-        <Link href="/new" aria-current={path === "/new" ? "page" : undefined}
-          className={cn("m-3 flex items-center gap-2 rounded-md border px-3 py-2 text-sm transition-colors duration-150 hover:bg-accent active:scale-[0.98]",
-            path === "/new" && "bg-accent")}>
-          <Plus className="size-4" aria-hidden /> {d.ui.newInspection}
-        </Link>
-        <h2 className="px-5 pt-2 pb-1.5 text-xs text-muted-foreground">{d.ui.sites}</h2>
-        <ul onKeyDown={arrowNav} className="thin-scroll min-h-0 flex-1 overflow-y-auto px-2 pb-3">
-          {index.sites.map((s) => {
-            const on = path === `/sites/${s.id}`;
-            return (
-              <li key={s.id}>
-                <Link data-nav href={`/sites/${s.id}`} aria-current={on ? "page" : undefined}
-                  className={cn("group flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors duration-150 hover:bg-accent",
-                    on && "bg-accent")}>
-                  <span className="num w-7 font-medium">{s.id}</span>
-                  <span className="num text-xs whitespace-nowrap text-muted-foreground">{s.round}</span>
-                  <span className="ms-auto flex items-center gap-1.5 text-xs whitespace-nowrap" style={{ color: stColor(s.verdict) }}>
-                    <StatusDot status={s.verdict} />
-                    {d.verdictOption[s.verdict]}
+    <SidebarProvider>
+      <Sidebar side={lang === "he" ? "right" : "left"} variant="inset" collapsible="icon">
+        <SidebarHeader>
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton size="lg" asChild>
+                <Link href="/">
+                  <span className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
+                    <Helicopter className="size-4" aria-hidden />
                   </span>
+                  <span className="truncate font-semibold">{d.ui.appTitle}</span>
                 </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </nav>
-      <main className="min-h-0 min-w-0">{children}</main>
-    </div>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+            <SidebarMenuItem className="mt-1">
+              <NewInspection>
+                <SidebarMenuButton variant="outline" tooltip={d.ui.newInspection} className="bg-background">
+                  <Plus aria-hidden /> <span>{d.ui.newInspection}</span>
+                </SidebarMenuButton>
+              </NewInspection>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        </SidebarHeader>
+        <SidebarContent aria-label={d.ui.siteList}>
+          {[...rounds].map(([round, sites]) => (
+            <SidebarGroup key={round}>
+              <SidebarGroupLabel className="gap-1">{d.ui.round} <span className="num">{round}</span></SidebarGroupLabel>
+              <SidebarMenu>
+                {sites.map((s) => (
+                  <SidebarMenuItem key={s.id}>
+                    <SidebarMenuButton asChild isActive={s.id === current} tooltip={`${s.id} · ${d.verdictOption[s.verdict]}`}>
+                      <Link href={`/sites/${s.id}`} aria-current={s.id === current ? "page" : undefined}>
+                        <MapPin aria-hidden /> <span className="num font-medium">{s.id}</span>
+                      </Link>
+                    </SidebarMenuButton>
+                    <SidebarMenuBadge className="top-1.5!">
+                      <StatusBadge status={s.verdict} className="font-normal">{d.verdictOption[s.verdict]}</StatusBadge>
+                    </SidebarMenuBadge>
+                  </SidebarMenuItem>
+                ))}
+              </SidebarMenu>
+            </SidebarGroup>
+          ))}
+        </SidebarContent>
+        <SidebarFooter className="group-data-[collapsible=icon]:hidden">
+          <div className="rounded-md px-2 py-1.5 text-xs text-muted-foreground">
+            <div className="truncate"><bdi>{index.model.name}</bdi></div>
+            <div className="num truncate">{index.model.version}</div>
+          </div>
+        </SidebarFooter>
+      </Sidebar>
+      <SidebarInset className="h-[calc(100svh-1rem)] overflow-hidden">
+        <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4">
+          <SidebarTrigger className="-ms-1" />
+          <Separator orientation="vertical" className="me-2 data-[orientation=vertical]:h-4" />
+          <Breadcrumb>
+            <BreadcrumbList>
+              <BreadcrumbItem>
+                {current ? <BreadcrumbLink asChild><Link href="/">{d.ui.inspections}</Link></BreadcrumbLink> : <BreadcrumbPage>{d.ui.inspections}</BreadcrumbPage>}
+              </BreadcrumbItem>
+              {current && (
+                <>
+                  <BreadcrumbSeparator />
+                  <BreadcrumbItem><BreadcrumbPage className="num">{current}</BreadcrumbPage></BreadcrumbItem>
+                </>
+              )}
+            </BreadcrumbList>
+          </Breadcrumb>
+          <div className="ms-auto flex items-center gap-2">
+            <LangToggle />
+            <ThemeToggle label={d.ui.theme} />
+          </div>
+        </header>
+        <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
+      </SidebarInset>
+    </SidebarProvider>
+  );
+}
+
+function ThemeToggle({ label }: { label: string }) {
+  const { resolvedTheme, setTheme } = useTheme();
+  return (
+    <Button variant="ghost" size="icon-sm" aria-label={label} onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}>
+      <Sun className="dark:hidden" aria-hidden />
+      <Moon className="hidden dark:block" aria-hidden />
+    </Button>
   );
 }

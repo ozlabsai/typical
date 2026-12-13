@@ -67,6 +67,17 @@ def test_contrast_and_norule(built):
     assert norule and all("Rule:" not in r["query"] for r in norule)
 
 
+def test_video_probe_is_held_out_and_video_decided(built):        # Plan 3: eval/helipad_video.jsonl
+    rows = _read(built / "eval/helipad_video.jsonl")
+    cases = {r["meta"]["case"] for r in rows}
+    assert len(cases) == hb.N_VIDEO and len(rows) == 12 * hb.N_VIDEO
+    others = {r["state"] for f in ("train.jsonl", "val.jsonl", "eval/import_oneliner.jsonl") for r in _read(built / f)}
+    assert not {r["state"] for r in rows} & others
+    assert all("| video" in r["state"] for r in rows)
+    golds = {r["candidates"][r["label"]] for r in rows if r["meta"]["family"] == "verdict"}
+    assert {"approved", "probably fails"} <= golds   # video findings that clear an item and that fail one
+
+
 def test_incomplete_sites_and_unknown_slugs_are_excluded(built):
     for f in ("helipad_real", "helipad_expert"):
         names = {r["meta"]["case"] for r in _read(built / f"eval/{f}.jsonl")}

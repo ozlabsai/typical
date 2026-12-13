@@ -1,14 +1,35 @@
 // Findings as words, from ids and numbers through the dictionary.
-import { type Dict, ltr, tr } from "./i18n";
-import { compass, type Item, type Obstacle, type Site } from "./protocol";
+import { ringRelation } from "./geometry";
+import { type Dict, fill, ltr, tr } from "./i18n";
+import { CERTAIN_SRC, compass, type Item, type Obstacle, type Site, type Status } from "./protocol";
 
-const CERTAIN = ["tagged", "levels", "iec", "measured"];
+/** A number as printed: whole when whole, else one decimal; kept left-to-right inside Hebrew. */
+const num = (x: number) => ltr(Number.isInteger(Math.round(x * 10) / 10) ? Math.round(x) : x.toFixed(1));
+
+/** A map dot's tooltip: what it is, its height and where that came from, where it is, and how it stands against the protocol. */
+export function dotLines(o: Obstacle, rotorM: number, d: Dict): { kind: string; height: string; where: string; result: string; status: Status } {
+  const r = ringRelation(o, rotorM);
+  const h = { h: num(o.height_m) };
+  const height = o.height_src === "unknown" ? fill(d.ui.heightTreated, h)
+    : fill(CERTAIN_SRC.includes(o.height_src) ? d.ui.heightMeasured : d.ui.heightEstimated, h);
+  const where = o.in_pad || o.bearing === null ? d.ui.whereInPad
+    : fill(d.ui.whereEdge, { d: num(Math.round(o.dist_m)), dir: tr(d.dirs, compass(o.bearing)) });
+  const v = { ring: num(r.ring ?? 0), by: num(r.by), limit: num(r.limit ?? 0) };
+  const result = {
+    pad: r.inside ? d.ui.relPadIn : d.ui.relPadOut,
+    ring: r.inside ? d.ui.relRingIn : d.ui.relRingOut,
+    ultra: r.inside ? d.ui.relUltraIn : d.ui.relUltraOut,
+    wire: d.ui.relWire,
+    low: d.ui.relLow,
+  }[r.kind];
+  return { kind: tr(d.kinds, o.kind), height, where, result: fill(result, v), status: r.status };
+}
 
 export function obstacleText(o: Obstacle, d: Dict): string {
   const u = d.ui.metres;
   const kind = tr(d.kinds, o.kind);
   const height = o.height_src === "unknown" ? d.ui.heightUnknown
-    : CERTAIN.includes(o.height_src) ? `${ltr(Math.round(o.height_m))} ${u}`
+    : CERTAIN_SRC.includes(o.height_src) ? `${ltr(Math.round(o.height_m))} ${u}`
     : `${ltr(Math.round(o.height_m))} ${u} ${d.ui.estimated}`;
   if (o.bearing === null && !o.in_pad) {
     // A video sighting has no direction. With no height either, the recorded distance is a placeholder
@@ -28,7 +49,7 @@ export function decidedBy(item: Item, site: Site, d: Dict): { text: string; more
   return evidence(item, site, d) ?? { text: it ? `${d.status[it.status]} ${ltr(`${pct(it.probs[it.status] ?? 0)}%`)}` : "", more: 0 };
 }
 
-function evidence(item: Item, site: Site, d: Dict): { text: string; more: number } | null {
+export function evidence(item: Item, site: Site, d: Dict): { text: string; more: number } | null {
   const f = site.findings;
   const it = site.items.find((i) => i.id === item);
   const nearest = (ks: number[]) => ks.map((k) => f.obstacles[k]).sort((a, b) => a.dist_m - b.dist_m);
@@ -50,6 +71,12 @@ function evidence(item: Item, site: Site, d: Dict): { text: string; more: number
     return { text: `${tr(d.zones, z.kind)}, ${ltr(Math.round(z.dist_m))} ${d.ui.metres}${dir}`, more: zones.length - 1 };
   }
   return null;
+}
+
+/** Whether the verdict matches the expert's call; null with no expert call or a "not checked" verdict. */
+export function agreesWithExpert(site: Site): boolean | null {
+  if (!site.expert || site.verdict.status === "not_checked") return null;
+  return (site.verdict.status === "approved") === (site.expert.call === "approved");
 }
 
 /** "probably fails 96%, passes 3%, …": every option, most likely first (for aria labels). */

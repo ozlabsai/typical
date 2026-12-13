@@ -6,6 +6,8 @@ wandb/
 data/
 !site/data/
 !site/data/**
+# helipad-demo serves its images through this route; the data itself stays outside the repo
+!helipad-demo/app/data/
 data_*/
 runs_*.log
 run_grid*.sh

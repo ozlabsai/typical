@@ -18,11 +18,15 @@ def _ob(kind="building", h=3.0, src="estimated", d=30.0, in_pad=False, bearing=0
 
 
 def _worst():
-    """Every line present and at its longest: shift, both layers down, both core sources missing, 30 distinct zones of
-    the longest kind, 60 long obstacle lines, numbers next to a limit (printed with two decimals)."""
-    obs = [Obstacle("lit_road", "lit road (row of lighting poles)", 76.04, "unknown", 982.46, False, 315,
-                    "map+video", 999.96) for i in range(60)]
-    zones = [Zone("hv_corridor", 1000.04, False, 300 + i) for i in range(30)]
+    """Every line present and at its longest: shift, both layers down, both core sources missing, 30 zones of the longest
+    kind in 8 distinct lines, two video wires (one per video; a site can have two videos), 60 long map lines with a ring
+    relation, numbers next to a limit (printed with two decimals)."""
+    from helipad.frames import video_findings
+    from tests.test_helipad_frames_rows import frame
+    wires = [o for _ in range(2) for o in video_findings([frame(0.0, wires=("yes", 0.9))], "v")[0]]
+    obs = wires + [Obstacle("lit_road", "lit road (row of lighting poles)", 75.96, "unknown", 299.96, False, 315,
+                            "map+video", 317.46) for i in range(60)]
+    zones = [Zone("hv_corridor", 1000.04, False, 45 * (i % 8)) for i in range(30)]
     canopy = {"pad_max_m": 1.04, "max_10_m": 23.96, "max_50_m": 23.96, "pad_over_rotor": True}
     return _case(aircraft=2, obstacles=obs, zones=zones, slope_deg=4.04, slope_unc_deg=6, canopy=canopy, dust="medium",
                  belly="obstacles", govmap_ok=False, corridors_ok=False, core_missing=("osm", "dem"),
@@ -44,7 +48,43 @@ def test_new_fields_default():
 def test_render_compact_obstacle_line():
     o = Obstacle("power_line", "power line (voltage unknown)", 24, "unknown", 140, False, 8, "map")
     t = render_case(_case(obstacles=[o]))
-    assert "power line (voltage unknown) | height unknown, treated as 24.0 m | 140.0 m from pad edge | north 8° | map" in t
+    assert ("power line (voltage unknown) | height unknown, treated as 24.0 m | 140.0 m from pad edge | "
+            "high-obstacle ring 300 m: inside by 160.0 m | north | map") in t
+
+
+def test_ring_relations_from_the_printed_height_class():           # Plan 3: the map step does the geometry
+    obs = [_ob("tree", 8, "measured", 62.4), _ob("fence", 3, "estimated", 9.96), _ob("building", 0.5, d=4),
+           _ob("power_line", 30, "unknown", 300), _ob("fence", 1.5, d=0, in_pad=True), _ob("road", 0.3, d=0, in_pad=True),
+           _ob("mast", 90, "measured", 990, center=1010), _ob("mast", 90, d=900, center=917.5), _ob("wire", 6, d=45)]
+    lines = render_case(_case(obstacles=obs), cap=len(obs)).split("\n")
+    line = lambda label, h: next(ln for ln in lines if ln.startswith(label) and h in ln)   # noqa: E731
+    assert "low-obstacle ring 50 m: outside by 12.4 m" in line("tree", "8.0 m")
+    assert "very-low-obstacle ring 10 m: inside by 0.04 m" in line("fence", "3.0 m")
+    assert "no ring (under 1.2 m)" in line("building", "0.5 m")
+    assert "high-obstacle ring 300 m: outside by 0.0 m" in line("power_line", "30.0 m")    # exactly 300 m is outside
+    assert "inside the pad | rotor limit 1.0 m: above by 0.5 m" in line("fence", "1.5 m")
+    assert "rotor limit 1.0 m: within by 0.7 m" in line("road", "0.3 m")
+    assert "ultra-high 1 km from touchdown: outside by 10.0 m" in line("mast", "90.0 m (measured)")
+    assert "ultra-high 1 km from touchdown: inside by 82.5 m" in line("mast", "est. 90.0 m")
+    assert "low-obstacle ring 50 m: inside by 5.0 m | wire limit 50 m: inside by 5.0 m" in line("wire", "6.0 m")
+    t = render_case(_case(aircraft=2, obstacles=[_ob("fence", 1.5, d=0, in_pad=True)]))
+    assert "rotor limit 2.0 m: within by 0.5 m" in t
+
+
+def test_unknown_height_takes_the_treated_as_class():
+    t = render_case(_case(obstacles=[_ob("power_pole", 24, "unknown", 280)]))
+    assert "treated as 24.0 m | 280.0 m from pad edge | high-obstacle ring 300 m: inside by 20.0 m" in t
+
+
+def test_zone_relations():                                          # minefield 500 m, HV corridor 317.5 m of touchdown
+    zones = [Zone("minefield", 471, False, 254), Zone("hv_corridor", 305, False, 231), Zone("firing_zone", 400, False, None)]
+    t = render_case(_case(zones=zones)) + render_case(_case(zones=[Zone("hv_corridor", 0, True, None),
+                                                                   Zone("minefield", 500, False, 0)]))
+    assert "Zone: minefield | within 471.0 m of touchdown | west | minefield limit 500 m: inside by 29.0 m" in t
+    assert "within 500.0 m of touchdown | north | minefield limit 500 m: inside by 0.0 m" in t   # 500 m itself counts
+    assert "within 305.0 m of touchdown | south-west | high-obstacle ring 300 m: inside by 12.5 m" in t
+    assert "pad touches or is inside it | high-obstacle ring 300 m: inside by 317.5 m" in t
+    assert "Zone: firing zone | within 400.0 m of touchdown | direction unknown\n" in t + "\n"
 
 
 def test_render_one_decimal():                                    # I10: 49.6 m must not print as 50 m
@@ -102,7 +142,9 @@ def test_distances_near_every_limit_keep_labels():
                     t = render_case(c)
                     assert v.obstacles[0].dist_edge_m == _num_after(t, "| ", " m from pad edge")
                     if h >= 76:
-                        assert v.obstacles[0].dist_center_m == _num_after(t, "| ", " m from touchdown")
+                        side = -1 if "touchdown: inside by" in t else 1
+                        assert v.obstacles[0].dist_center_m == round(1000 + side * _num_after(t, "touchdown: inside by " if
+                                                                                              side < 0 else "touchdown: outside by "), 6)
             for kind in ("minefield", "hv_corridor", "firing_zone"):
                 c = _case(zones=[Zone(kind, d, False, 0)])
                 v = visible(c)
@@ -147,7 +189,7 @@ def test_layout_fixed_lines_then_zones_then_obstacles():          # I5: right-tr
     zone = min(i for i, ln in enumerate(lines) if ln.startswith("Zone:"))
     obs = lines.index(next(ln for ln in lines if ln.startswith("Obstacles")))
     for fixed in ("Aircraft:", "Touchdown:", "Slope", "Tree canopy:", "Dust:", "Belly area:", "Zones layer (GovMap):",
-                  "Planned HV corridors layer (TAMA 10): not available", "Missing core data:", "Not available from any"):
+                  "Planned HV corridors layer (TAMA 10): not available", "Missing core data:", "No map layer has"):
         assert max(i for i, ln in enumerate(lines) if ln.startswith(fixed)) < zone, fixed
     assert zone < obs and all("|" in ln for ln in lines[obs + 1:])
 
@@ -174,7 +216,7 @@ def test_canopy_flag_is_rendered():                               # I2: "1.0 m" 
 
 def test_ultra_tall_shows_touchdown_distance():                   # M4: the rule uses the centre distance
     t = render_case(_case(obstacles=[_ob("mast", 90, "measured", 990, center=1010)]))
-    assert "1010.0 m from touchdown" in t
+    assert "990.0 m from pad edge | ultra-high 1 km from touchdown: outside by 10.0 m" in t
 
 
 def test_render_missing_core():
@@ -220,10 +262,10 @@ def _longest_prompt() -> str:
     return max((r["state"] + "\n" + r["query"] for r in case_rows(_worst())), key=len)
 
 
-# Measured with the Qwen3.5-4B tokenizer: _worst's longest prompt is 961 tokens for 2,664 chars (2.77 chars/token; long
-# synthetic prompts run 2.75, digits cost a token each). 2,700 chars at that ratio is ~975 tokens, so this guard trips
-# on any longer worst case (ZONE_CAP 5 or DEFAULT_CAP 10 both exceed it) even where the tokenizer is not cached.
-MAX_CHARS = 2700
+# Measured with the Qwen3.5-4B tokenizer: _worst's longest prompt (high_300, with the ring relations) is 966 tokens for
+# 2,790 chars (2.89 chars/token; digits cost a token each). 2,850 chars at that ratio is ~986 tokens, so this guard trips
+# on any longer worst case (ZONE_CAP 4 or DEFAULT_CAP 9 both exceed it) even where the tokenizer is not cached.
+MAX_CHARS = 2850
 
 
 def test_char_budget():                                           # I7: never skips

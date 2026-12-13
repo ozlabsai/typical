@@ -51,3 +51,16 @@ describe("data", () => {
     expect([0, 8, 22.6, 359, 180, 270].map(compass)).toEqual(["north", "north", "north-east", "north", "south", "west"]);
   });
 });
+
+describe("protocol floor fields", () => {
+  it("parses records with and without model_status / floored", () => {
+    const raw = JSON.parse(readFileSync(path.join(__dirname, "../fixtures/sites/S2.json"), "utf8"));
+    expect(() => parseSite(raw)).not.toThrow();
+    const it0 = raw.items[0];
+    const floored = { ...raw, items: [{ ...it0, model_status: "passes", rule_status: it0.status, floored: true }, ...raw.items.slice(1)],
+      verdict: { ...raw.verdict, model_status: "approved", floored: true } };
+    const s = parseSite(floored);
+    expect(s.items[0].floored).toBe(true);
+    expect(s.verdict.floored).toBe(true);
+  });
+});

@@ -1,5 +1,8 @@
 "use client";
 import { useSyncExternalStore } from "react";
+import { ShieldCheck } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
 const RM = "(prefers-reduced-motion: reduce)";
@@ -16,22 +19,36 @@ export function useReduceMotion() {
   );
 }
 
-/** Status colours live in CSS (--st-<status>); colour carries status only. */
+/** Status colours live in CSS (--st-<status>) and are used in badges and bars only. */
 export const stColor = (s: string) => `var(--st-${s}, var(--st-not_checked))`;
 
 export function StatusDot({ status, className }: { status: string; className?: string }) {
-  return <span aria-hidden className={cn("inline-block size-2 shrink-0 rounded-full", className)} style={{ background: stColor(status) }} />;
+  return <span aria-hidden className={cn("inline-block size-1.5 shrink-0 rounded-full", className)} style={{ background: stColor(status) }} />;
 }
 
-/** Arrow keys move focus between the [data-nav] elements of a list; Home/End jump to the ends. */
-export function arrowNav(e: React.KeyboardEvent<HTMLElement>) {
-  const keys = ["ArrowDown", "ArrowUp", "Home", "End"];
-  if (!keys.includes(e.key)) return;
-  const els = [...e.currentTarget.querySelectorAll<HTMLElement>("[data-nav]")];
-  const i = els.indexOf(document.activeElement as HTMLElement);
-  const next = e.key === "Home" ? 0 : e.key === "End" ? els.length - 1 : i + (e.key === "ArrowDown" ? 1 : -1);
-  if (els[next]) {
-    e.preventDefault();
-    els[next].focus();
-  }
+/** An outline badge tinted by its status. */
+export function StatusBadge({ status, children, className }: { status: string; children: React.ReactNode; className?: string }) {
+  const c = stColor(status);
+  return (
+    <Badge variant="outline" className={cn("gap-1.5 font-medium", className)}
+      style={{ background: `color-mix(in oklab, ${c} 10%, transparent)`, borderColor: `color-mix(in oklab, ${c} 35%, transparent)` }}>
+      <StatusDot status={status} />
+      {children}
+    </Badge>
+  );
+}
+
+/** Shown where the protocol rule raised the model's call (the protocol floor). The model's own distribution stays as is. */
+export function FloorBadge({ modelLabel, badge, note }: { modelLabel: string; badge: string; note: string }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Badge variant="outline" className="h-5 cursor-default gap-1 px-1.5 text-[11px] font-normal text-muted-foreground">
+          <ShieldCheck className="size-3" aria-hidden />
+          {badge}
+        </Badge>
+      </TooltipTrigger>
+      <TooltipContent className="max-w-64">{note.replace("{model}", modelLabel)}</TooltipContent>
+    </Tooltip>
+  );
 }

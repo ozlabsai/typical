@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { decidedBy, obstacleText } from "@/lib/describe";
+import { agreesWithExpert, decidedBy, obstacleText } from "@/lib/describe";
 import { DICT } from "@/lib/i18n";
 import type { Obstacle, Site } from "@/lib/protocol";
 
@@ -47,5 +47,19 @@ describe("decided by", () => {
     Object.assign(it, { status: "probably_fails", findings: [], probs: { passes: 0.1, probably_fails: 0.87, fails: 0.01, not_checked: 0.02 } });
     expect(plain(decidedBy("very_low_10", s, DICT.en).text)).toBe("probably fails 87%");
     expect(decidedBy("very_low_10", s, DICT.en).more).toBe(0);
+  });
+});
+
+describe("expert comparison", () => {
+  it("approved matches approved; probably fails and fails match not approved", () => {
+    const s = site();
+    s.expert = { call: "not_approved", reason: { en: "", he: "" } };
+    expect(agreesWithExpert(s)).toBe(true);
+    s.verdict.status = "approved";
+    expect(agreesWithExpert(s)).toBe(false);
+    s.verdict.status = "not_checked";
+    expect(agreesWithExpert(s)).toBeNull();
+    s.expert = null;
+    expect(agreesWithExpert(s)).toBeNull();
   });
 });

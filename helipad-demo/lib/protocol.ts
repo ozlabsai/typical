@@ -23,6 +23,17 @@ export const COMPASS = ["north", "north-east", "east", "south-east", "south", "s
 // The three obstacle rings of the protocol, in metres from the pad edge, keyed by their item.
 export const RINGS = { very_low_10: 10, low_50: 50, high_300: 300 } as const;
 export const PAD_SIDE_M = 35;
+// The protocol's height classes (helipad/case.py RINGS): an obstacle lo ≤ h < hi tall must not be closer than `ring` m
+// to the pad edge. 76 m and up: within 1 km of touchdown needs coordination. In the pad: the rotor limit per aircraft.
+export const RING_CLASSES = [
+  { item: "very_low_10", lo: 1.2, hi: 4.5, ring: 10 },
+  { item: "low_50", lo: 4.5, hi: 24, ring: 50 },
+  { item: "high_300", lo: 24, hi: 76, ring: 300 },
+] as const;
+export const ULTRA_M = 76;
+export const ROTOR_M: Record<number, number> = { 1: 1, 2: 2 };
+/** Height sources the protocol counts as measured; the rest (estimated, unknown) give "probably fails". */
+export const CERTAIN_SRC: readonly string[] = ["tagged", "levels", "iec", "measured"];
 export const FAILING: readonly string[] = ["fails", "probably_fails"];
 
 export type Item = (typeof ITEMS)[number];
@@ -37,7 +48,9 @@ export type Obstacle = {
   bearing: number | null; in_pad: boolean; source: string; xy: [number, number] | null;
 };
 export type Zone = { kind: string; dist_m: number; inside: boolean; bearing: number | null };
-export type SiteItem = { id: Item; status: Status; probs: Probs; findings: number[] };
+export type SiteItem = { id: Item; status: Status; probs: Probs; findings: number[];
+  /** status = stricter of the model's call and the protocol rule's (protocol floor); absent in older recordings */
+  model_status?: Status; rule_status?: Status; floored?: boolean };
 export type Frame = { image: string; t: number; answers: Record<string, Probs> };
 
 export type Site = {
@@ -47,7 +60,7 @@ export type Site = {
   aircraft: number;
   touchdown: { lat?: number; lon?: number; moved: { m: number; dir: string } | null };
   expert: { call: "approved" | "not_approved"; reason: Bi } | null;
-  verdict: { status: Verdict; probs: Probs; deciding: Item[] };
+  verdict: { status: Verdict; probs: Probs; deciding: Item[]; model_status?: Verdict; floored?: boolean };
   items: SiteItem[];
   conditions: string[];
   prep: string[];

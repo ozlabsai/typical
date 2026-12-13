@@ -104,3 +104,34 @@ def test_bake_finds_predictions_by_public_id_or_name():
     from scripts.helipad_demo_bake import pred_key
     s = {"public_id": "S2", "name": "x"}
     assert pred_key({"S2": {}}, s) == "S2" and pred_key({"x": {}}, s) == "x" and pred_key({}, s) is None
+
+
+def test_protocol_floor_raises_a_missed_hazard_and_keeps_the_model_distribution():
+    c = _case(obstacles=[Obstacle("power_line", "power line (voltage unknown)", 24, "unknown", 140, False, 8, "map")])
+    items = {i: _probs("passes") for i in ITEMS}          # the model misses the 300 m ring
+    verdict = _probs("approved", ["approved", "probably fails", "fails", "not checked"])
+    r = site_record("S2", {"en": "S2", "he": "S2"}, "2026-09", None, c, items, verdict, "img/x.jpg", 400)
+    item = next(i for i in r["items"] if i["id"] == "high_300")
+    assert item["status"] == "probably_fails" and item["model_status"] == "passes" and item["floored"] is True
+    assert max(item["probs"], key=item["probs"].get) == "passes"   # the model's distribution is shown unchanged
+    assert item["findings"] == [0]
+    assert r["verdict"]["status"] == "probably_fails" and r["verdict"]["model_status"] == "approved"
+    assert r["verdict"]["floored"] is True and r["verdict"]["deciding"] == ["high_300"]
+
+
+def test_protocol_floor_never_lowers_a_model_call():
+    c = _case()                                             # rules: everything passes
+    items = {i: _probs("passes") for i in ITEMS} | {"low_50": _probs("probably fails")}
+    verdict = _probs("approved", ["approved", "probably fails", "fails", "not checked"])
+    r = site_record("S2", {"en": "S2", "he": "S2"}, "2026-09", None, c, items, verdict, "img/x.jpg", 400)
+    item = next(i for i in r["items"] if i["id"] == "low_50")
+    assert item["status"] == "probably_fails" and item["floored"] is False
+    assert r["verdict"]["status"] == "probably_fails" and r["verdict"]["floored"] is False
+
+
+def test_expert_reason_uses_the_hebrew_text_when_present():
+    from scripts.helipad_demo_bake import expert_record
+    s = {"expert": "not_approved", "expert_reason": "Power line north", "expert_reason_he": "קו מתח מצפון"}
+    assert expert_record(s) == {"call": "not_approved", "reason": {"en": "Power line north", "he": "קו מתח מצפון"}}
+    assert expert_record({"expert": "approved", "expert_reason": None}) == {"call": "approved", "reason": {"en": "", "he": ""}}
+    assert expert_record({"expert": None}) is None

@@ -74,3 +74,9 @@ def test_policy_states_label_rules():                             # I9
         assert "OSM" in POLICY[k]
     assert "corridor" in POLICY["high_300"] and "minefield" in POLICY["zones"]
     assert all(POLICY[k].count(". ") <= 2 for k in POLICY)        # two or three sentences each
+
+
+def test_ring_policies_explain_the_map_relation():                # Plan 3: the map step computes inside/outside
+    s = "the 'inside/outside by' figure is computed from the map; inside means the ring is violated if the height class is right."
+    for k in ("very_low_10", "low_50", "high_300"):
+        assert s in POLICY[k].replace("The 'inside", "the 'inside"), k

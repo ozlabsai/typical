@@ -23,16 +23,17 @@ QUESTIONS = {
 }
 CERTAIN = "fails if its height is certain (tagged, levels, IEC or measured), probably fails if estimated or unknown"
 NO_HIT = "With none it passes, or it is not checked if the map (OSM) is missing."
+RELATIVE = ("The 'inside/outside by' figure is computed from the map; inside means the ring is violated if the height class "
+            "is right.")
 POLICY = {
     "pad": "Fails if any obstacle inside the pad, or the tree canopy in the pad, is taller than the rotor limit (aircraft 1: "
            "1 m, aircraft 2: 2 m). Otherwise it passes, or it is not checked if the map (OSM) is missing.",
-    "very_low_10": f"An obstacle 1.2-4.5 m tall closer than 10 m to the pad edge {CERTAIN}; exactly 10 m is outside. "
-                   f"Tree-canopy layer values do not count. {NO_HIT}",
-    "low_50": f"An obstacle 4.5-24 m tall closer than 50 m to the pad edge {CERTAIN}; exactly 50 m is outside. Tree-canopy "
-              f"layer values do not count; a lit road counts as a row of ~10 m lighting poles. {NO_HIT}",
-    "high_300": f"An obstacle 24-76 m tall closer than 300 m to the pad edge {CERTAIN}, and a planned high-voltage corridor "
-                f"(TAMA 10) within 317.5 m of touchdown (300 m of the pad edge) probably fails. Tree-canopy layer values "
-                f"do not count. {NO_HIT}",
+    "very_low_10": f"An obstacle 1.2-4.5 m tall closer than 10 m to the pad edge {CERTAIN}; exactly 10 m is outside, and "
+                   f"tree-canopy layer values do not count. {RELATIVE} {NO_HIT}",
+    "low_50": f"An obstacle 4.5-24 m tall closer than 50 m to the pad edge {CERTAIN}; exactly 50 m is outside, tree-canopy "
+              f"layer values do not count, and a lit road counts as a row of ~10 m lighting poles. {RELATIVE} {NO_HIT}",
+    "high_300": f"An obstacle 24-76 m tall closer than 300 m to the pad edge {CERTAIN}, and a planned HV corridor (TAMA 10) "
+                f"within 317.5 m of touchdown probably fails; tree-canopy layer values do not count. {RELATIVE} {NO_HIT}",
     "ultra_1km": "An obstacle 76 m or taller within 1,000 m of touchdown makes a forbidden approach sector: coordination, "
                  f"never a failure. {NO_HIT}",
     "slope": "Fails if the slope minus its uncertainty exceeds the limit (aircraft 1: 15 deg, aircraft 2: 10 deg). If "

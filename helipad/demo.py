@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 
 from helipad.case import ITEMS, PAD_HALF, SiteCase, visible
-from helipad.rules import derive_verdict, triggers
+from helipad.rules import _worst, derive_verdict, judge, triggers
 
 FAILING = ("fails", "probably_fails")
 
@@ -54,13 +54,20 @@ def site_record(sid: str, name: dict, round_: str, expert: dict | None, case: Si
                 verdict_pred: dict, sat_image: str, half_width_m: float, frames: dict | None = None) -> dict:
     c = visible(case)
     trig = triggers(c)
+    rules = judge(c)
     items = []
     for i in ITEMS:
         probs = _ids(item_preds[i]["probs"])
-        items.append({"id": i, "status": max(probs, key=probs.get), "probs": probs,
-                      "findings": trig[i] if max(probs, key=probs.get) in FAILING else []})
+        model = max(probs, key=probs.get)
+        # protocol floor: the reported status is the stricter of the model's call and the protocol rule's,
+        # so a hazard the rules see is never reported as clear; the model's distribution is shown unchanged
+        status = _worst(model, rules[i])
+        items.append({"id": i, "status": status, "model_status": model, "rule_status": rules[i],
+                      "floored": status != model, "probs": probs,
+                      "findings": trig[i] if status in FAILING else []})
     statuses = {it["id"]: it["status"] for it in items}
     status = derive_verdict(statuses.values(), bool(c.core_missing))
+    model_verdict = derive_verdict((it["model_status"] for it in items), bool(c.core_missing))
     obstacles = [{"kind": o.kind, "label": o.label, "height_m": o.height_m, "height_src": o.height_src,
                   "dist_m": o.dist_edge_m, "bearing": o.bearing, "in_pad": o.in_pad, "source": o.source,
                   "xy": [0.5, 0.5] if o.in_pad else xy(_center(o), o.bearing, half_width_m)} for o in c.obstacles]
@@ -68,7 +75,7 @@ def site_record(sid: str, name: dict, round_: str, expert: dict | None, case: Si
         "id": sid, "name": name, "round": round_, "aircraft": c.aircraft,
         "touchdown": {"moved": case.shift},
         "expert": expert,
-        "verdict": {"status": status, "probs": verdict_probs({it["id"]: it["probs"] for it in items}, bool(c.core_missing)),
+        "verdict": {"status": status, "model_status": model_verdict, "floored": status != model_verdict, "probs": verdict_probs({it["id"]: it["probs"] for it in items}, bool(c.core_missing)),
                     "model_question_probs": _ids(verdict_pred["probs"]),
                     "deciding": [it["id"] for it in items if it["status"] in FAILING]},
         "items": items, "conditions": conditions(statuses), "prep": prep(statuses),

@@ -67,6 +67,7 @@ The app reads **recorded** results. One JSON file per site, plus images, from a 
 
 - **`verdict.probs` are derived from the item probabilities by the verdict rule** (any fails → fails; else missing core data → not checked; else any probably fails → probably fails; else approved), treating the items as independent. The bar therefore agrees with how the verdict is decided. `verdict.model_question_probs`, which may be absent, is the model's direct answer to the verdict question: a diagnostic only, not shown as the verdict.
 
+- **Protocol floor.** Each item's `status` is the stricter of the model's call (`model_status`) and the protocol rule's (`rule_status`), so a hazard the rules see is never reported as clear. `floored: true` marks where the rule raised the call; `verdict.model_status` / `verdict.floored` do the same for the verdict. `probs` stay the model's own distribution, and the UI marks floored statuses with a "Protocol rule" badge. These fields are absent in older recordings.
 - **Every probability shown with every option.** Each item, the verdict and each frame answer shows all options with their probabilities, never only the top one. `status` is the reported status, set by a decision rule; the distribution is always shown next to it.
 - **Item ids:** `pad, very_low_10, low_50, high_300, ultra_1km, slope, zones, belly, dust, low_wires, minefield_500`.
 - **Statuses:** `passes, fails, probably_fails, not_checked, prep, coordination`.
