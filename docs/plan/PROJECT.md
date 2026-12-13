@@ -337,7 +337,7 @@ Release-1 recipe (typed heads + DecisionMix v2 + null-aug + 1,024-token states).
 
 ## 6. Ops (current rules, 2026-09-22; source of truth is the living `/tmp/COMMON_POD_BRIEF.md`)
 
-**Repo/git discipline on every pod.** `git pull --no-rebase origin gpu-runpod-full-experiment` first; never
+**Repo/git discipline on every pod.** Start new work from `origin/main` on a dedicated experiment branch. Never
 stash/reset/pull --rebase. Build the pod tarball with `git archive HEAD` (not the working tree). Commit only the
 paths that pod's worker owns, trailer `Co-Authored-By: Claude Opus 5 (1M context) <noreply@anthropic.com>`, push
 after every commit. Python via `uv run --no-sync python` everywhere (never bare `uv run`, which auto-syncs and can

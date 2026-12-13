@@ -27561,5 +27561,5 @@
       }
     }
   ],
-  "source": "runs/<name>/results.json (.eval.<set>.raw); dates: git log --diff-filter=A gpu-runpod-full-experiment -- runs/<name>/results.json; group by directory-name prefix (probe_/zs_/abl_/*mcq*); families: site/research.md #eval-suite (family order) + Architecture \u00a7b (CLINC-150/Banking77 K)"
+  "source": "runs/<name>/results.json (.eval.<set>.raw); dates: git log --diff-filter=A HEAD -- runs/<name>/results.json; group by directory-name prefix (probe_/zs_/abl_/*mcq*); families: site/research.md #eval-suite (family order) + Architecture \u00a7b (CLINC-150/Banking77 K)"
 }

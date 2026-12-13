@@ -24,13 +24,13 @@ def load(rel):
 _SKIP_RUN_DIR = re.compile(r"^(probe_|jev_|bench_|zs_|smoke|dump_|leak_|kb_)")
 
 
+_TIMELINE_RUN_SNAPSHOT = "764198efe274436a69162ca60e0ecda6830586a2"
+
+
 def run_count():
-    """Training/baseline/ablation run directories on the source branch's runs/
-    tree -- this worktree only checks out a subset, so `ls runs/` locally
-    undercounts. Mirrors: git ls-tree --name-only gpu-runpod-full-experiment:runs
-    | grep -v -E '^(probe_|jev_|bench_|zs_|smoke|dump_|leak_|kb_)' | grep -v '\\.json$'"""
+    """Count training, baseline, and ablation runs in the published timeline snapshot."""
     out = subprocess.run(
-        ["git", "ls-tree", "--name-only", "gpu-runpod-full-experiment:runs"],
+        ["git", "ls-tree", "--name-only", f"{_TIMELINE_RUN_SNAPSHOT}:runs"],
         cwd=ROOT, capture_output=True, text=True, check=True,
     ).stdout.splitlines()
     return sum(1 for name in out if not _SKIP_RUN_DIR.match(name) and not name.endswith(".json"))
@@ -163,7 +163,8 @@ TIMELINE = {
         {"date": "2026-09-21", "label": "typical-small / typical-medium frozen", "source": "REPORT.md §3ae, §3af"},
     ],
     "run_count": run_count(),
-    "run_count_source": "git ls-tree --name-only gpu-runpod-full-experiment:runs | grep -v -E '^(probe_|jev_|bench_|zs_|smoke|dump_|leak_|kb_)' | grep -v '\\.json$' | wc -l -- this worktree only checks out a subset of runs/, so the count is read from the source branch's tree, not the local directory",
+    "run_count_source": f"runs/ at {_TIMELINE_RUN_SNAPSHOT}, excluding probe, Jev, bench, zero-shot, "
+                        "smoke, dump, leak, and KB directories and JSON files",
 }
 (OUT / "research-timeline.json").write_text(json.dumps(TIMELINE, indent=2))
 
@@ -234,7 +235,7 @@ _RELEASED_AS = {"ts1b": "typical-small", "tm1b": "typical-medium"}  # only the t
 def _run_date(rel_path):
     out = subprocess.run(
         ["git", "log", "--diff-filter=A", "--format=%ad", "--date=short",
-         "gpu-runpod-full-experiment", "--", rel_path],
+         "HEAD", "--", rel_path],
         cwd=ROOT, capture_output=True, text=True, check=True,
     ).stdout.strip().splitlines()
     return out[-1] if out else None  # last line = earliest (oldest) add, git log is newest-first
@@ -290,7 +291,7 @@ def build_runs_index():
         "floors": floors,
         "runs": runs,
         "source": "runs/<name>/results.json (.eval.<set>.raw); dates: git log --diff-filter=A "
-                   "gpu-runpod-full-experiment -- runs/<name>/results.json; group by directory-name "
+                   "HEAD -- runs/<name>/results.json; group by directory-name "
                    "prefix (probe_/zs_/abl_/*mcq*); families: " + _FAMILY_SOURCE,
     }
     payload = json.dumps(index, indent=2)
