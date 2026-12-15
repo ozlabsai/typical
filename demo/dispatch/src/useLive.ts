@@ -1,3 +1,4 @@
+import type { Correction } from './corrections'
 import { useEffect, useRef, useState } from 'react'
 import type { Report, Settings, Site } from './stream'
 
@@ -5,6 +6,7 @@ export type Snapshot = {
   defaults: Settings
   settings: Settings
   reports: Report[]
+  corrections: Correction[]
   reviewed: Record<string, boolean>
   acked: string[]
   sites: Site[]

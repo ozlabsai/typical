@@ -1,3 +1,5 @@
+import { applyCorrection, type Correction } from './corrections.ts'
+import type { Advice } from './learning.ts'
 export type Site = { site: string; lat: number; lng: number }
 
 // Geographic extent of the local Web Mercator basemap.
@@ -26,8 +28,9 @@ export type Routing = {
 }
 // Minimum scores in whole percentage points. A report retains its arrival settings.
 export type Thresholds = { merge: number; scenario: number; conflict: number; recipient: number }
-export type Settings = Thresholds & { version: number }
+export type Settings = Thresholds & { version: number; instruction: string; adapt: boolean }
 export type Report = Site & {
+  advice?: Advice
   settings?: Settings
   id: string
   minute: number
@@ -41,6 +44,7 @@ export type Report = Site & {
   scores?: Score[]
   overflow?: boolean
   recorded?: boolean
+  missingAnchor?: boolean
   inferenceMs?: number
   comparisons?: (Score & { prior: string[] })[]
   scenario?: string
@@ -71,24 +75,29 @@ export const sourceName: Record<string, string> = {
 
 export function policy(r: Report, reviewed?: boolean, settings = r.settings) {
   const [continuity, change, scope] = r.scores ?? []
-  const match = continuity?.label === 'Same incident'
-  const belowMinimum = match && continuity.p < (settings?.merge ?? 0) / 100
-  const pending =
-    !r.attach && !r.separate && reviewed == null && (belowMinimum || continuity?.label === 'Uncertain')
+  const advice = r.advice
+  const match = advice ? advice.outcome === 'join' : continuity?.label === 'Same incident'
+  const confidence = advice?.examples.length ? advice.score : (continuity?.p ?? 0)
+  const needsReview = advice ? advice.outcome === 'review' : continuity?.label === 'Uncertain'
+  const suggestedLink = advice ? advice.outcome === 'link' : scope?.label === 'Same scenario'
+  const belowMinimum = match && confidence < (settings?.merge ?? 0) / 100
+  const pending = !r.attach && !r.separate && reviewed == null && (belowMinimum || needsReview)
   const merge = !r.separate && (reviewed ?? (match && !belowMinimum))
-  const scenarioBelow = scope?.label === 'Same scenario' && scope.p < (settings?.scenario ?? 0) / 100
+  const scenarioBelow = suggestedLink && (scope?.p ?? 0) < (settings?.scenario ?? 0) / 100
   const conflictBelow = change?.label === 'Conflict' && change.p < (settings?.conflict ?? 0) / 100
-  const related = !pending && !r.attach && !merge && scope?.label === 'Same scenario' && !scenarioBelow
+  const related = !pending && !r.attach && !merge && suggestedLink && !scenarioBelow
   const close = merge && change?.label === 'Resolution'
   const reason = pending
     ? belowMinimum
       ? 'Below grouping threshold'
-      : 'Uncertain match'
+      : advice?.policy === 'review' && advice.baseline !== 'review'
+        ? 'Policy review'
+        : 'Uncertain match'
     : change?.label === 'Conflict' && !conflictBelow
-    ? 'Conflicting reports'
-    : r.urgent
-    ? 'Priority incident'
-    : undefined
+      ? 'Conflicting reports'
+      : r.urgent
+        ? 'Priority incident'
+        : undefined
   return {
     pending,
     merge,
@@ -100,20 +109,31 @@ export function policy(r: Report, reviewed?: boolean, settings = r.settings) {
   }
 }
 
-export function aggregate(reports: Report[], reviewed: Record<string, boolean>, acknowledged: string[]) {
+export function aggregate(
+  reports: Report[],
+  reviewed: Record<string, boolean>,
+  acknowledged: string[],
+  corrections: Correction[] = [],
+) {
   const seen = new Map<string, Report>()
+  const order = new Map<string, number>()
   const links: { report: Report; prior: Report }[] = []
   const groups = new Map<string, Incident>()
-  const alerts: Alert[] = []
   const owners = new Map<string, string>()
-  const storyOf = new Map<string, string>()
-  const threads = new Map<string, Story>()
+  const corrected = new Map<string, Correction>()
+  const edits = new Map<string, Correction[]>()
+  for (const edit of corrections) {
+    if (!edits.has(edit.after)) edits.set(edit.after, [])
+    edits.get(edit.after)!.push(edit)
+  }
   for (const r of reports) {
     const reference = r.reference && seen.get(r.reference)
     if (reference && reference.scenario === r.scenario) links.unshift({ report: r, prior: reference })
     seen.set(r.id, r)
-    const { pending, merge, related, close, reason } = policy(r, reviewed[r.id])
-    const candidate = r.prior && owners.get(r.prior[0])
+    order.set(r.id, order.size)
+    const { pending, merge, related, close } = policy(r, reviewed[r.id])
+    const anchor = r.advice?.anchor ?? r.prior?.[0]
+    const candidate = anchor && owners.get(anchor)
     const id = r.attach ? owners.get(r.attach)! : merge && candidate ? candidate : r.id
     let group = groups.get(id)
     if (!group) {
@@ -124,20 +144,38 @@ export function aggregate(reports: Report[], reviewed: Record<string, boolean>, 
     }
     group.reports.push(r)
     owners.set(r.id, id)
-    // Links always point backwards. Group visually without changing which incident owns a report.
-    const keptSeparate = group.root.separate || reviewed[id] === false
-    const root = !keptSeparate && group.related ? storyOf.get(group.related)! : id
-    storyOf.set(r.id, root)
-    if (!threads.has(root)) threads.set(root, { root: r, reports: [], closed: true })
-    threads.get(root)!.reports.push(r)
     if (close) group.closed = true
+    for (const edit of edits.get(r.id) ?? []) applyCorrection(edit, groups, owners, corrected, order)
+  }
+
+  // A correction can point to a later incident. Resolve cards after ownership
+  // is final so arrival order and the title of the chosen destination survive.
+  const storyOf = new Map<string, string>()
+  const threads = new Map<string, Story>()
+  const alerts: Alert[] = []
+  function card(id: string) {
+    const path = new Set<string>()
+    while (true) {
+      const g = groups.get(id)!
+      const keep = !corrected.has(id) && (g.root.separate || reviewed[id] === false)
+      if (!g.related || keep) return id
+      if (path.has(id)) throw Error('Circular incident link')
+      path.add(id)
+      id = g.related
+    }
+  }
+  for (const r of reports) {
+    const id = owners.get(r.id)!
+    const root = card(id)
+    storyOf.set(r.id, root)
+    if (!threads.has(root)) threads.set(root, { root: groups.get(root)!.root, reports: [], closed: true })
+    const thread = threads.get(root)!
+    thread.reports.push(r)
+    if (!groups.get(id)!.closed) thread.closed = false
+    const { reason } = policy(r, corrected.has(r.id) ? false : reviewed[r.id])
     if (reason && !acknowledged.includes(r.id)) alerts.unshift({ report: r, incident: id, reason })
   }
-  // Manual reports can share the shift minute. Order by arrival, including ties.
   const incidents = [...new Set([...owners.values()].reverse())].map((id) => groups.get(id)!)
-  for (const item of incidents) {
-    if (!item.closed) threads.get(storyOf.get(item.root.id)!)!.closed = false
-  }
   const stories = [...new Set([...storyOf.values()].reverse())].map((id) => threads.get(id)!)
-  return { groups, incidents, owners, alerts, stories, storyOf, links }
+  return { groups, incidents, owners, alerts, stories, storyOf, links, corrected }
 }

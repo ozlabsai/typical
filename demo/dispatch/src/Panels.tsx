@@ -124,8 +124,10 @@ function StoryCard({
             {[...shown].reverse().map((r, i) => {
               const owner = desk.groups.get(desk.owners.get(r.id)!)!
               const related = owner.root.id !== root.id
-              const change =
-                r === owner.root
+              const correction = desk.corrected.get(r.id)
+              const change = correction?.kind === 'duplicate' ? 'Duplicate'
+                : correction ? 'Operator decision'
+                : r === owner.root
                   ? pending
                     ? 'Needs review'
                     : related
@@ -157,6 +159,11 @@ function StoryCard({
                       {t(change)}
                     </span>
                   </div>
+                  {!correction && r.advice && (r.advice.examples.length > 0 || r.advice.policy !== r.advice.baseline) && (
+                    <button className="mb-1 text-xs font-medium text-teal-800 underline" onClick={() => inspect(r.id)}>
+                      {t(r.advice.examples.length ? 'With feedback' : 'Policy model')} · {t('View decision')}
+                    </button>
+                  )}
                   {r !== root && (
                     <h3>
                       <bdi>{title(r)}</bdi>
@@ -583,7 +590,7 @@ export function Details({
               report={t}
               first={t === r}
               linked={t !== r && desk.owners.get(t.id) === t.id}
-              manual={t.id in reviewed}
+              manual={t.id in reviewed || desk.corrected.has(t.id)}
             />
           ))}
         </div>

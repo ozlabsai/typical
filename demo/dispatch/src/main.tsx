@@ -59,7 +59,7 @@ function Workspace({
   enable,
 }: ReturnType<typeof useLive> & { state: Snapshot }) {
   const { he, t, title } = useLanguage()
-  const { reports: all, reviewed, acked, speed, running, done, position, delay, processing } = state
+  const { reports: all, reviewed, acked, corrections, speed, running, done, position, delay, processing } = state
   const [current, open] = useState<string>()
   const [mode, view] = useState('groups')
 
@@ -78,7 +78,8 @@ function Workspace({
   const inspect = (id: string, recipients = false) => setInspection({ id, recipients })
   const scenarios = [...new Set(all.flatMap((r) => (r.scenario ? [r.scenario] : [])))]
   const reports = useMemo(() => (scope ? all.filter((r) => r.scenario === scope) : all), [all, scope])
-  const desk = useMemo(() => aggregate(reports, reviewed, acked), [reports, reviewed, acked])
+  const desk = useMemo(() => aggregate(reports, reviewed, acked, corrections), [reports, reviewed, acked, corrections])
+  const journal = { corrections, send, failure: status || error }
   const latest = reports.at(-1)
   const liveItem = latest && desk.groups.get(desk.storyOf.get(latest.id)!)
   const selected = current ? desk.groups.get(desk.storyOf.get(current)!) : undefined
@@ -178,6 +179,8 @@ function Workspace({
             {he ? 'English' : 'עברית'}
           </a>
           <PolicyButton
+            journal={journal}
+            reviewed={reviewed}
             defaults={state.defaults}
             current={state.settings}
             reports={all}
@@ -426,6 +429,7 @@ function Workspace({
           key={inspected.id}
           showRecipients={inspection.recipients}
           saveRecipients={(id, recipients) => send({ action: 'recipients', id, recipients })}
+          editor={{ ...journal, desk }}
           report={inspected}
           reports={reports}
           device={device}

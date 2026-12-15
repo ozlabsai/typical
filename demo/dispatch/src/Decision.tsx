@@ -1,3 +1,4 @@
+import { CorrectionPanel, type EditorProps } from './CorrectionPanel'
 import { useEffect, useRef, useState } from 'react'
 import { CaretDown, X } from '@phosphor-icons/react'
 import { useLanguage } from './language'
@@ -126,24 +127,32 @@ export function explain(r: Report, reviewed?: boolean) {
   const override = r.attach || r.separate || reviewed != null
   const grouped = r.attach || action.merge
   const outcome = action.pending ? 'Needs review' : grouped ? 'Grouped' : 'New incident'
-  const why = r.overflow
-    ? 'No history fit the context limit. The desk opened a new incident without scoring.'
-    : override && r.scores
-    ? 'The operator chose the grouping. Model scores are advisory.'
-    : !r.scores
-    ? 'No open incident here could be compared. The desk opened a new timeline.'
-    : action.pending
-    ? action.reason === 'Below grouping threshold'
-      ? 'The model suggested a match below the grouping threshold. An operator must review it.'
-      : 'Continuity was uncertain. A person must decide whether to group these reports.'
-    : grouped
-    ? 'The model selected the same incident. The desk added this report to its timeline.'
-    : 'The model selected a separate incident. The desk opened a new timeline.'
+  const why = r.missingAnchor
+    ? 'The recorded incident is no longer eligible. Replay opened a new timeline.'
+    : !override &&
+        r.advice &&
+        (r.advice.examples.length || r.advice.policy !== r.advice.baseline) &&
+        action.reason !== 'Below grouping threshold'
+      ? 'The desk used the policy and active feedback shown above.'
+      : r.overflow
+        ? 'No history fit the context limit. The desk opened a new incident without scoring.'
+        : override && r.scores
+          ? 'The operator chose the grouping. Model scores are advisory.'
+          : !r.scores
+            ? 'No open incident here could be compared. The desk opened a new timeline.'
+            : action.pending
+              ? action.reason === 'Below grouping threshold'
+                ? 'The model suggested a match below the grouping threshold. An operator must review it.'
+                : 'Continuity was uncertain. A person must decide whether to group these reports.'
+              : grouped
+                ? 'The model selected the same incident. The desk added this report to its timeline.'
+                : 'The model selected a separate incident. The desk opened a new timeline.'
   return { action, outcome, why }
 }
 
 export function Decision({
   report: r,
+  editor,
   reports,
   reviewed,
   device,
@@ -152,6 +161,7 @@ export function Decision({
   close,
 }: {
   report: Report
+  editor: EditorProps
   reports: Report[]
   reviewed?: boolean
   device: string
@@ -164,7 +174,7 @@ export function Decision({
   useEffect(() => {
     dialog.current!.showModal()
   }, [])
-  const { action, outcome, why } = explain(r, reviewed)
+  const { action, outcome, why } = explain(r)
   const reference = reports.find((row) => row.id === r.reference)
   function observation(row: Report) {
     return (
@@ -190,6 +200,7 @@ export function Decision({
           <h3>{title(r)}</h3>
           {observation(r)}
         </div>
+        <CorrectionPanel report={r} reports={reports} editor={editor} />
         {reference && (
           <div className="grid gap-2 rounded-xl bg-blue-50 p-4">
             <h3>
@@ -211,6 +222,12 @@ export function Decision({
           />
         )}
         <div className="grid gap-2 rounded-xl bg-zinc-50 p-4">
+          <h3>{t('Original decision')}</h3>
+          {reviewed != null && (
+            <p>
+              {t('Operator decision')} · {t(reviewed ? 'Grouped' : 'Keep separate')}
+            </p>
+          )}
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone={action.pending ? 'warning' : 'info'}>{t(outcome)}</Badge>
             {action.related && <Badge>{t('Same scenario')}</Badge>}

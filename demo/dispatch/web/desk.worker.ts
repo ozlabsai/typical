@@ -36,7 +36,9 @@ async function init(key: string) {
     desk.state = {
       ...desk.state,
       ...saved,
-      reports: saved.reports.map((r: Report) => ({ settings: defaults, ...r })),
+      defaults,
+      settings: { ...defaults, ...saved.settings },
+      reports: saved.reports.map((r: Report) => ({ ...r, settings: { ...defaults, ...r.settings } })),
       running: false,
     }
   }
@@ -96,7 +98,7 @@ function enqueue(msg: Record<string, any>) {
     .catch((error) => {
       console.error(error)
       if (!desk) return send({ error: 'Model unavailable' })
-      desk.state!.running = false
+      if (!['correct','undo','policy'].includes(msg.action)) desk.state!.running = false
       snapshot()
       send({
         rejected: ['Scenario already exists', 'Report too long'].includes(error.message)

@@ -4,6 +4,8 @@
 
 The app starts with a 33-report civil defense exercise. **Fast** plays overlapping bursts. **Linked reports** shows explicit exercise references between sites, separate from the model’s within-site comparisons. The feed and map start empty. Use **Next** once for the fire and again for the firefighters’ arrival. Select **Enable model** or **New report** to download the History model (1.42 GB). A desktop browser with WebGPU, shader-f16 and several GB of available memory is required. Replay works without it. Only the initial download and website assets use the network. The page itself requires a connection and sign-in.
 
+See [Teaching Signal](../POLICIES.md) for the bilingual policy model, report corrections, learning scopes, undo and two replay examples.
+
 **Policy** works during playback and live inference. Set automatic grouping to 99% before the first update to send the firefighters’ 97.4% match to review. The preview holds scores fixed for up to 20 recent reports and counts proposed decisions before operator review. It does not simulate how changing history would affect later scores. Replay always uses the original recorded comparisons. You can resolve reviews without downloading the model. Live inference compares new arrivals against the resulting histories. Thresholds change how scores are used and leave model weights unchanged.
 
 The worker reuses the desk state machine for replay and live decisions. Earlier recorded decisions remain labeled Replay. After activation, new reports are evaluated against the current incident histories. The decision inspector shows model scores and elapsed time. The adaptive recipient model always runs locally. Approval of recipient labels affects subsequent recommendations.

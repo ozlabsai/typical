@@ -272,3 +272,9 @@ dialog label{min-width:0}
  .actions{gap:4px}
  .actions>.ui-buttonc .ui-buttonc__icon{display:none}
 }
+
+/* Long report titles and bilingual destination options must fit the dialog. */
+.decision .grid > *, .decision form select, .decision form input {min-width:0}
+.decision .correction bdi{white-space:normal;overflow-wrap:anywhere}
+.decision .correction select{max-width:100%;text-overflow:ellipsis}
+.decision .correction .ui-buttonc{flex-shrink:0}
