@@ -79,13 +79,14 @@ function Workspace({
   const scenarios = [...new Set(all.flatMap((r) => (r.scenario ? [r.scenario] : [])))]
   const reports = useMemo(() => (scope ? all.filter((r) => r.scenario === scope) : all), [all, scope])
   const desk = useMemo(() => aggregate(reports, reviewed, acked), [reports, reviewed, acked])
-  const latest = reports.at(-1)!
-  const liveItem = desk.groups.get(desk.storyOf.get(latest.id)!)!
+  const latest = reports.at(-1)
+  const liveItem = latest && desk.groups.get(desk.storyOf.get(latest.id)!)
   const selected = current ? desk.groups.get(desk.storyOf.get(current)!) : undefined
   const reading = mode === 'groups' && expanded?.[0] ? desk.groups.get(expanded[0]) : undefined
   const active = selected ?? reading ?? liveItem
+  const defaultLocation = active?.root ?? state.sites[0]
   const connection = desk.links.find(({ report, prior }) =>
-    [report, prior].some((r) => desk.storyOf.get(r.id) === active.root.id),
+    [report, prior].some((r) => desk.storyOf.get(r.id) === active?.root.id),
   )
   const inbox = mode === 'alerts'
   const ack = (id: string) => send({ action: 'ack', id })
@@ -131,7 +132,7 @@ function Workspace({
     ? 'Start again'
     : running
       ? 'Pause stream'
-      : position === 1
+      : position === 0
         ? 'Start stream'
         : 'Resume stream'
   const playIcon = done ? (
@@ -177,6 +178,7 @@ function Workspace({
             {he ? 'English' : 'עברית'}
           </a>
           <PolicyButton
+            defaults={state.defaults}
             current={state.settings}
             reports={all}
             replay={replay}
@@ -193,7 +195,7 @@ function Workspace({
             <Bell size={20} weight={desk.alerts.length ? 'fill' : 'regular'} />
             {!!desk.alerts.length && <Badge tone="danger" count={desk.alerts.length} />}
           </button>
-          <Button variant="secondary" icon={<Plus />} onClick={() => edit({ location: active.root })}>
+          <Button variant="secondary" icon={<Plus />} onClick={() => edit({ location: defaultLocation })}>
             {t('New report')}
           </Button>
         </div>
@@ -232,7 +234,7 @@ function Workspace({
               size="sm"
               variant="ghost"
               icon={<Plus />}
-              onClick={() => edit({ location: active.root, create: true })}
+              onClick={() => edit({ location: defaultLocation, create: true })}
             >
               {t('New scenario')}
             </Button>
@@ -272,7 +274,7 @@ function Workspace({
             mode={mode}
             reports={reports}
             desk={desk}
-            current={latest.id}
+            current={latest?.id}
             expanded={expanded}
             changeOpen={changeOpen}
             inspect={inspect}
@@ -305,7 +307,7 @@ function Workspace({
                         ? 'Shift complete'
                         : running
                           ? 'Streaming'
-                          : position === 1
+                          : position === 0
                             ? 'Ready'
                             : 'Paused',
                   )}
@@ -359,11 +361,7 @@ function Workspace({
                       label={t('Restart shift')}
                       disabled={
                         disabled ||
-                        (all.length === 1 &&
-                          !running &&
-                          !acked.length &&
-                          !all[0].recipients &&
-                          speed === 'auto')
+                        (!all.length && !running && state.settings.version === 1 && speed === 'auto')
                       }
                       icon={<ArrowCounterClockwise />}
                       onClick={restart}

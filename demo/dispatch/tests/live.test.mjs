@@ -47,13 +47,15 @@ async function fixture(label = 'Same incident') {
       scores: [label, 'Development', 'Same scenario'].map((label) => ({ label, p: 0.8 })),
     }
   }
-  return { desk: await Desk.create(predict, route), requests, routes }
+  return { desk: new Desk(predict, route), requests, routes }
 }
 
 const save = (id, recipients) => ({ action: 'recipients', id, recipients, epoch: 0 })
 
 test('routing starts advisory and uses only confirmed selections for later incident updates', async () => {
   const { desk, routes } = await fixture()
+  assert.equal(routes.length, 0)
+  await desk.ingest()
   const opening = desk.state.reports[0]
   assert.equal(opening.routing.history, 0)
   assert.equal(opening.recipients, undefined)
@@ -77,7 +79,7 @@ test('routing starts advisory and uses only confirmed selections for later incid
   assert.deepEqual(routes[2].previous, [])
   assert.deepEqual(routes[1].previous, ['medical'])
   await desk.command({ action: 'restart', epoch: 0 })
-  assert.deepEqual(desk.state.reports, [opening])
+  assert.deepEqual(desk.state.reports, [])
   await assert.rejects(desk.command(save(opening.id, [])), /Shift changed/)
 })
 
@@ -142,7 +144,7 @@ test('explicit grouping beats predictions, reviews and resets are shared', async
   assert.equal(groups(desk).owners.get('cccccccc'), first.id)
   assert.ok(!groups(desk).alerts.some((a) => a.report.id === 'cccccccc'))
   await desk.command({ epoch: 0, action: 'restart' })
-  assert.equal(desk.state.reports.length, 1)
+  assert.equal(desk.state.reports.length, 0)
   await assert.rejects(desk.command(submit(next)), /Shift changed/)
 })
 
@@ -160,9 +162,13 @@ test('separate incidents stay linked and the newest three are compared even with
   await assert.rejects(desk.command(submit({ ...next, id: 'ffffffff', lat: -2 })), /Invalid report/)
 })
 
-test('one opening report, then a live comparison, progressive playback and manual pace', async () => {
+test('empty shift, first report, then a live comparison, progressive playback and manual pace', async () => {
   const { desk, requests } = await fixture()
   const state = desk.state
+  assert.equal(state.position, 0)
+  assert.deepEqual(state.reports, [])
+  assert.deepEqual(groups(desk).alerts, [])
+  await desk.command({ action: 'step', epoch: 0, position: 0 })
   assert.deepEqual(
     state.reports.map((r) => r.title),
     ['Oren Hall fire'],
@@ -195,7 +201,7 @@ test('one opening report, then a live comparison, progressive playback and manua
   await desk.command({ action: 'restart', epoch: 0 })
   assert.equal(desk.state.speed, 'auto')
   assert.equal(desk.state.running, false)
-  assert.equal(desk.state.position, 1)
+  assert.equal(desk.state.position, 0)
 })
 
 test('all sites are mapped and a clicked point survives manual submission', async () => {
@@ -212,6 +218,8 @@ test('all sites are mapped and a clicked point survives manual submission', asyn
   await assert.rejects(desk.command(submit({ ...report, lat: 34, lng: 32 })), /Invalid report/)
   await desk.command(submit(report))
   assert.equal(desk.state.reports.at(-1).site, pin.site)
+  assert.equal(desk.state.reports[0].minute, 0)
+  assert.equal(desk.state.position, 0)
   await desk.command(submit({ ...report, id: next.id }))
   assert.equal(groups(desk).owners.get(next.id), first.id)
 })
@@ -248,6 +256,7 @@ test('rejects stale or invalid policy edits atomically', async () => {
   await apply({ ...defaults, merge: 80 })
   await assert.rejects(apply(defaults), /Policy changed/)
   await desk.ingest()
+  await desk.ingest()
   assert.equal(groups(desk).owners.get('crew'), 'oren')
   assert.equal(desk.state.settings.merge, 80)
 })
@@ -260,4 +269,22 @@ test('manual grouping wins over thresholds and submitted settings are ignored', 
   assert.equal(groups(desk).owners.get(next.id), first.id)
   assert.equal(desk.state.reports.at(-1).settings.merge, 99)
   assert.equal(routes.at(-1).threshold, 0.75)
+})
+
+test('speed and policy can be set before playback without creating a report', async () => {
+  const { desk, routes } = await fixture()
+  await desk.command({ action: 'speed', epoch: 0, value: 'fast' })
+  await desk.command({ action: 'policy', epoch: 0, settings: { ...desk.state.settings, recipient: 75 } })
+  assert.equal(desk.delay, 4000)
+  assert.equal(desk.state.reports.length, 0)
+  assert.equal(routes.length, 0)
+  await desk.command({ action: 'running', epoch: 0, value: true })
+  await desk.ingest()
+  assert.equal(desk.state.reports.length, 1)
+  assert.equal(desk.state.reports[0].id, 'oren')
+  assert.equal(routes[0].threshold, 0.75)
+  await desk.command({ action: 'restart', epoch: 0 })
+  assert.equal(desk.state.reports.length, 0)
+  assert.equal(groups(desk).alerts.length, 0)
+  assert.equal(desk.state.position, 0)
 })

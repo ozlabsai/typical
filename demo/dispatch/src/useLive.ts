@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Report, Settings, Site } from './stream'
 
 export type Snapshot = {
+  defaults: Settings
   settings: Settings
   reports: Report[]
   reviewed: Record<string, boolean>

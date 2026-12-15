@@ -138,7 +138,7 @@ clients.on('connection', (client) => {
 })
 try {
   const ready = await response()
-  desk = await Desk.create(ask, (routing) => ask({ routing }))
+  desk = new Desk(ask, (routing) => ask({ routing }))
   device = ready.device
   console.log('History and routing ready on', device)
   broadcast()

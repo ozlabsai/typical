@@ -257,7 +257,7 @@ export function Feed({
   const [filters, expand] = useState(false)
   const { stories, owners, alerts } = desk
   const list = useRef<HTMLDivElement>(null)
-  const open = expanded ?? [stories[0].root.id]
+  const open = expanded ?? (stories.length ? [stories[0].root.id] : [])
   const focus = expanded?.[0]
   useEffect(() => {
     if (!list.current) return
@@ -267,6 +267,16 @@ export function Feed({
         .querySelector<HTMLElement>('[data-story="' + focus + '"] .story-head')
         ?.scrollIntoView({ block: 'start' })
   }, [focus, mode, expanded === undefined])
+  if (!reports.length && !alertsOnly)
+    return (
+      <aside className="feed grid min-h-0 place-content-center gap-2 overflow-y-auto px-6 text-center">
+        <Radio className="mx-auto text-zinc-400" size={30} />
+        <h3>{t('No reports yet')}</h3>
+        <p className="max-w-64 text-sm text-zinc-500">
+          {t('Start the stream or select Next to see the first report.')}
+        </p>
+      </aside>
+    )
   const grouped = mode === 'groups'
   const matches = (r: Report) =>
     (!source || r.source === source) &&

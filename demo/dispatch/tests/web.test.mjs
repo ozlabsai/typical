@@ -9,7 +9,7 @@ import data from '../web/replay.json' with { type: 'json' }
 import access from '../access.mjs'
 
 test('all recorded decisions still point to a real candidate in the current shift', async () => {
-  const desk = await Desk.create(({ report, candidates }) => {
+  const desk = new Desk(({ report, candidates }) => {
     const decision = data.replay[report.id]
     const keys = (rows) => rows.map((r) => r.id).join(',')
     assert.deepEqual(decision.comparisons.map((c) => c.prior.join(',')).sort(), candidates.map(keys).sort())
@@ -84,7 +84,7 @@ test('private assets require a valid signed session', async () => {
 })
 
 test('desk references appear only when the evidence arrives and never merge sites', async () => {
-  const desk = await Desk.create(({ report }) => data.replay[report.id], route)
+  const desk = new Desk(({ report }) => data.replay[report.id], route)
   const inspect = () => aggregate(desk.state.reports, {}, [])
   while (!desk.state.done) {
     const previous = inspect().links.length
@@ -106,12 +106,13 @@ test('desk references appear only when the evidence arrives and never merge site
 })
 
 test('editing policy while running affects only new decisions and respects review and reset', async () => {
-  const desk = await Desk.create(({ report }) => data.replay[report.id], route)
+  const desk = new Desk(({ report }) => data.replay[report.id], route)
   const inspect = () => aggregate(desk.state.reports, desk.state.reviewed, desk.state.acked)
   const apply = (changes) => desk.command({
     action: 'policy', epoch: 0, settings: { ...desk.state.settings, ...changes },
   })
   const original = { ...desk.state.settings }
+  await desk.ingest()
   await desk.command({ action: 'running', epoch: 0, value: true })
   await apply({ merge: 99, scenario: 90, conflict: 85, recipient: 100 })
   assert.equal(desk.state.running, true)

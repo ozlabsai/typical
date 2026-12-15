@@ -57,7 +57,7 @@ npm ci
 npm run dev
 ```
 
-Open [Hebrew](http://127.0.0.1:5193/#he) or [English](http://127.0.0.1:5193/#en). A fresh shift opens paused on the Oren Hall fire. The first report starts an incident without a model comparison. The local WebSocket server shares reports, playback controls, reviews and acknowledgements across tabs. Each tab keeps its own language, filters and selection.
+Open [Hebrew](http://127.0.0.1:5193/#he) or [English](http://127.0.0.1:5193/#en). A fresh shift opens paused with no reports or map pins. Select **Start stream** or **Next** to receive the Oren Hall fire report. The first report starts an incident without a model comparison. The local WebSocket server shares reports, playback controls, reviews and acknowledgements across tabs. Each tab keeps its own language, filters and selection.
 
 - Choose **Next** to process one report at a time. The firefighters’ arrival comes second. **Incidents** opens the most recently updated card. Reports for the same incident and explicitly related incidents appear together. The **Related incident** label preserves the distinction. Uncertain matches wait for review separately. A shared location alone never joins two cards.
 - Expand or collapse any number of cards. **Earlier reports** shows the rest of a long history. Use **Follow latest updates** to return to automatic expansion. **Reports** shows individual messages. Open **Decision details** for the evidence and scores, or **Timeline** for the complete connected history.

@@ -63,27 +63,21 @@ function manual(input, reports) {
     scenario,
     separate,
     manual: true,
-    minute: reports.at(-1).minute,
+    minute: reports.at(-1)?.minute ?? 0,
   }
 }
 
 export class Desk {
-  static async create(predict, route) {
-    const report = arrivals[0]
-    const routing = await route({ report, history: [], previous: null })
-    return new Desk(predict, route, { ...report, routing, settings: defaults })
-  }
-
-  constructor(predict, route, opening) {
+  constructor(predict, route) {
     this.predict = predict
     this.route = route
-    this.opening = opening
     this.reset(0)
   }
 
   reset(epoch) {
     this.state = {
-      reports: [this.opening],
+      reports: [],
+      defaults,
       settings: defaults,
       reviewed: {},
       acked: [],
@@ -91,7 +85,7 @@ export class Desk {
       running: false,
       done: false,
       epoch,
-      position: 1,
+      position: 0,
     }
   }
 
@@ -103,7 +97,7 @@ export class Desk {
 
   get delay() {
     // Same-minute reports land in bursts. Hold a new connection long enough to read it.
-    if (this.pace === 'fast') {
+    if (this.pace === 'fast' && this.state.position > 0) {
       const previous = arrivals[this.state.position - 1]
       if (previous.reference) return 5200
       if (previous.minute === arrivals[this.state.position]?.minute) return 1100

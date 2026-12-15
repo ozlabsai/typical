@@ -50,6 +50,7 @@ export function AppliedPolicy({ settings }: { settings: Settings }) {
 }
 
 type Props = {
+  defaults: Settings
   current: Settings
   reports: Report[]
   replay: boolean
@@ -79,14 +80,13 @@ export function PolicyButton(props: Props) {
   )
 }
 
-function PolicyEditor({ current, reports, replay, apply, close }: Props & { close: () => void }) {
+function PolicyEditor({ defaults, current, reports, replay, apply, close }: Props & { close: () => void }) {
   const { t, count } = useLanguage()
   const dialog = useRef<HTMLDialogElement>(null)
   const [draft, setDraft] = useState(current)
   useEffect(() => {
     dialog.current!.showModal()
   }, [])
-  const defaults = reports[0].settings!
   const recent = reports.slice(-20)
   const before = preview(recent, current)
   const after = preview(recent, draft)
@@ -127,7 +127,7 @@ function PolicyEditor({ current, reports, replay, apply, close }: Props & { clos
             </label>
           ))}
         </div>
-        <div className="rounded-xl bg-zinc-50 p-3 text-xs">
+        <div hidden={!recent.length} className="rounded-xl bg-zinc-50 p-3 text-xs">
           <b>
             {t('Preview on recent scores')} · {count(recent.length, 'report')}
           </b>

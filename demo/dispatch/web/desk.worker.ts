@@ -22,7 +22,7 @@ const snapshot = (processing = false) =>
 
 async function init(key: string) {
   storageKey = 'civil-defense-v1:' + key
-  desk = await Desk.create((input: { report: Report; candidates: Report[][] }) => {
+  desk = new Desk((input: { report: Report; candidates: Report[][] }) => {
     if (live) return live(input)
     if (input.report.manual) throw Error('Live model required')
     const recorded = replay[input.report.id as keyof typeof replay]
@@ -34,7 +34,7 @@ async function init(key: string) {
   if (saved) {
     const defaults = desk.state!.settings
     desk.state = {
-      settings: defaults,
+      ...desk.state,
       ...saved,
       reports: saved.reports.map((r: Report) => ({ settings: defaults, ...r })),
       running: false,

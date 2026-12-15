@@ -139,6 +139,8 @@ const hebrew: Record<string, string> = {
   Slow: 'איטי',
   Fast: 'מהיר',
   Next: 'הדיווח הבא',
+  'No reports yet': 'עדיין אין דיווחים',
+  'Start the stream or select Next to see the first report.': 'הפעילו את ההדמיה או לחצו על ״הדיווח הבא״ כדי לקבל את הדיווח הראשון.',
   'Start stream': 'הפעלת ההדמיה',
   Simulation: 'הדמיה',
   'Shift complete': 'המשמרת הסתיימה',

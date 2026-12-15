@@ -50,7 +50,7 @@ function Marker({
   groups: Incident[]
   active?: Incident
   select: (id: string) => void
-  latest: Report
+  latest?: Report
 }) {
   const { he, t, count: countLabel } = useLanguage()
   const [target] = useState(() => document.createElement('div'))
@@ -77,7 +77,7 @@ function Marker({
       aria-label={t(site.site) + ', ' + countLabel(count, 'report')}
       onClick={() => select(current.root.id)}
     >
-      {latest.site === site.site && <span key={latest.id} className="ripple" />}
+      {latest?.site === site.site && <span key={latest.id} className="ripple" />}
       <span className="pin-core">
         <SymbolIcon kind={current.root.kind} size={21} />
       </span>
@@ -100,7 +100,7 @@ export function CityMap({
   incidents: Incident[]
   connection?: { report: Report; prior: Report }
   selected?: Incident
-  latest: Report
+  latest?: Report
   select: (id: string) => void
   place: (site: Site) => void
   focus: boolean
@@ -232,7 +232,7 @@ export function CityMap({
         duration: 0.27,
         animate: !matchMedia('(prefers-reduced-motion: reduce)').matches,
       })
-  }, [map, selected?.root.id, focus, latest.id, connection?.report.id, sizeKey])
+  }, [map, selected?.root.id, focus, latest?.id, connection?.report.id, sizeKey])
   return (
     <div className="map-area" data-compact={zoom < 14.5} data-dots={zoom < 13.5}>
       <div ref={container} className="absolute inset-0" aria-label={t('Tel Aviv simulation map')} />
