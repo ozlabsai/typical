@@ -1,0 +1,348 @@
+{
+  "history": {
+    "90:0,2:3": {
+      "reports": [
+        [
+          "internal",
+          "2035-04-01T17:25:00",
+          "מרכז ספורט נווה דמיון, רחוב עצי הכסף 91",
+          "באולם אורן פרצה שריפה. לפי השומר, האולם היה ריק באותו רגע."
+        ],
+        [
+          "telegram",
+          "2035-04-01T17:30:00",
+          "מרכז ספורט נווה דמיון, רחוב עצי הכסף 91",
+          "באולם אורן פרצה שריפה. לפי השומר, האולם היה ריק באותו רגע."
+        ],
+        [
+          "operational",
+          "2035-04-01T17:33:00",
+          "מרכז ספורט נווה דמיון, רחוב עצי הכסף 91",
+          "לאולם אורן הגיעו כעת צוותי כיבוי בעקבות השריפה."
+        ]
+      ],
+      "decisions": [
+        {
+          "answer": "Same incident",
+          "score": 0.9998762607574463,
+          "expected": "Same incident"
+        },
+        {
+          "answer": "Development",
+          "score": 0.9949470162391663,
+          "expected": "Development"
+        },
+        {
+          "answer": "Same scenario",
+          "score": 0.9999884366989136,
+          "expected": "Same scenario"
+        }
+      ]
+    },
+    "90:0:2": {
+      "reports": [
+        [
+          "internal",
+          "2035-04-01T17:25:00",
+          "מרכז ספורט נווה דמיון, רחוב עצי הכסף 91",
+          "באולם אורן פרצה שריפה. לפי השומר, האולם היה ריק באותו רגע."
+        ],
+        [
+          "telegram",
+          "2035-04-01T17:30:00",
+          "מרכז ספורט נווה דמיון, רחוב עצי הכסף 91",
+          "באולם אורן פרצה שריפה. לפי השומר, האולם היה ריק באותו רגע."
+        ]
+      ],
+      "decisions": [
+        {
+          "answer": "Same incident",
+          "score": 0.9999494552612305,
+          "expected": "Same incident"
+        },
+        {
+          "answer": "Repeat",
+          "score": 0.999455988407135,
+          "expected": "Repeat"
+        },
+        {
+          "answer": "Same scenario",
+          "score": 0.9999935626983643,
+          "expected": "Same scenario"
+        }
+      ]
+    },
+    "90:0,2,3:4": {
+      "reports": [
+        [
+          "internal",
+          "2035-04-01T17:25:00",
+          "מרכז ספורט נווה דמיון, רחוב עצי הכסף 91",
+          "באולם אורן פרצה שריפה. לפי השומר, האולם היה ריק באותו רגע."
+        ],
+        [
+          "telegram",
+          "2035-04-01T17:30:00",
+          "מרכז ספורט נווה דמיון, רחוב עצי הכסף 91",
+          "באולם אורן פרצה שריפה. לפי השומר, האולם היה ריק באותו רגע."
+        ],
+        [
+          "operational",
+          "2035-04-01T17:33:00",
+          "מרכז ספורט נווה דמיון, רחוב עצי הכסף 91",
+          "לאולם אורן הגיעו כעת צוותי כיבוי בעקבות השריפה."
+        ],
+        [
+          "internal",
+          "2035-04-01T17:35:00",
+          "מרכז ספורט נווה דמיון, רחוב עצי הכסף 91",
+          "בגלל השריפה באולם אורן בוטלה ההרצאה שתוכננה להערב באולם רימון."
+        ]
+      ],
+      "decisions": [
+        {
+          "answer": "Separate incident",
+          "score": 0.9973183274269104,
+          "expected": "Separate incident"
+        },
+        {
+          "answer": "Separate incident",
+          "score": 0.9992699027061462,
+          "expected": "Separate incident"
+        },
+        {
+          "answer": "Same scenario",
+          "score": 0.9998382329940796,
+          "expected": "Same scenario"
+        }
+      ]
+    },
+    "90:0:1": {
+      "reports": [
+        [
+          "internal",
+          "2035-04-01T17:25:00",
+          "מרכז ספורט נווה דמיון, רחוב עצי הכסף 91",
+          "באולם אורן פרצה שריפה. לפי השומר, האולם היה ריק באותו רגע."
+        ],
+        [
+          "operational",
+          "2035-04-01T17:28:00",
+          "מרכז ספורט נווה דמיון, רחוב עצי הכסף 91",
+          "המעלית ליד אולם רימון תקועה. לפי הטכנאי מדובר בבלאי ישן, בלי קשר למה שקרה באולם אורן."
+        ]
+      ],
+      "decisions": [
+        {
+          "answer": "Separate incident",
+          "score": 0.9999988079071045,
+          "expected": "Separate incident"
+        },
+        {
+          "answer": "Separate incident",
+          "score": 0.9999864101409912,
+          "expected": "Separate incident"
+        },
+        {
+          "answer": "Different scenario",
+          "score": 0.9996732473373413,
+          "expected": "Different scenario"
+        }
+      ]
+    },
+    "100:0,3:4": {
+      "reports": [
+        [
+          "internal",
+          "2036-05-01T09:00:00",
+          "ספריית גבעת הדמיון, סניף 1",
+          "המזגן בחדר העיון הפסיק לקרר הבוקר. המדחס מקולקל."
+        ],
+        [
+          "internal",
+          "2036-05-01T09:06:00",
+          "ספריית גבעת הדמיון, סניף 1",
+          "הפנייה עברה להמשך בירור."
+        ],
+        [
+          "operational",
+          "2036-05-01T09:12:00",
+          "ספריית גבעת הדמיון, סניף 1",
+          "צוות המיזוג הביא מדחס חלופי למזגן בחדר העיון."
+        ]
+      ],
+      "decisions": [
+        {
+          "answer": "Same incident",
+          "score": 0.9997108578681946,
+          "expected": "Same incident"
+        },
+        {
+          "answer": "Resolution",
+          "score": 0.6772810816764832,
+          "expected": "Development"
+        },
+        {
+          "answer": "Same scenario",
+          "score": 0.9999964237213135,
+          "expected": "Same scenario"
+        }
+      ]
+    },
+    "100:2,3:4": {
+      "reports": [
+        [
+          "internal",
+          "2036-05-01T09:00:00",
+          "ספריית גבעת הדמיון, סניף 1",
+          "בחדר העיון דיווחו על מכשיר מקולקל, בלי לפרט איזה."
+        ],
+        [
+          "internal",
+          "2036-05-01T09:06:00",
+          "ספריית גבעת הדמיון, סניף 1",
+          "הפנייה עברה להמשך בירור."
+        ],
+        [
+          "operational",
+          "2036-05-01T09:12:00",
+          "ספריית גבעת הדמיון, סניף 1",
+          "צוות המיזוג הביא מדחס חלופי למזגן בחדר העיון."
+        ]
+      ],
+      "decisions": [
+        {
+          "answer": "Separate incident",
+          "score": 0.9999457597732544,
+          "expected": "Insufficient info"
+        },
+        {
+          "answer": "Separate incident",
+          "score": 0.9968416690826416,
+          "expected": "Insufficient info"
+        },
+        {
+          "answer": "Same scenario",
+          "score": 0.8739250302314758,
+          "expected": "Insufficient info"
+        }
+      ]
+    }
+  },
+  "pairs": {
+    "90:0,2:3": {
+      "decisions": [
+        {
+          "answer": "Same incident",
+          "score": 0.999853253364563,
+          "expected": "Same incident"
+        },
+        {
+          "answer": "Development",
+          "score": 0.9994334578514099,
+          "expected": "Development"
+        },
+        {
+          "answer": "Same scenario",
+          "score": 0.9999830722808838,
+          "expected": "Same scenario"
+        }
+      ]
+    },
+    "90:0:2": {
+      "decisions": [
+        {
+          "answer": "Same incident",
+          "score": 0.9999889135360718,
+          "expected": "Same incident"
+        },
+        {
+          "answer": "Repeat",
+          "score": 0.9994447827339172,
+          "expected": "Repeat"
+        },
+        {
+          "answer": "Same scenario",
+          "score": 0.9997928738594055,
+          "expected": "Same scenario"
+        }
+      ]
+    },
+    "90:0,2,3:4": {
+      "decisions": [
+        {
+          "answer": "Separate incident",
+          "score": 0.9995902180671692,
+          "expected": "Separate incident"
+        },
+        {
+          "answer": "Separate incident",
+          "score": 0.9997785687446594,
+          "expected": "Separate incident"
+        },
+        {
+          "answer": "Same scenario",
+          "score": 0.9995928406715393,
+          "expected": "Same scenario"
+        }
+      ]
+    },
+    "90:0:1": {
+      "decisions": [
+        {
+          "answer": "Separate incident",
+          "score": 0.9999984502792358,
+          "expected": "Separate incident"
+        },
+        {
+          "answer": "Separate incident",
+          "score": 0.9999982118606567,
+          "expected": "Separate incident"
+        },
+        {
+          "answer": "Different scenario",
+          "score": 0.9999432563781738,
+          "expected": "Different scenario"
+        }
+      ]
+    },
+    "100:0,3:4": {
+      "decisions": [
+        {
+          "answer": "Separate incident",
+          "score": 0.9982677698135376,
+          "expected": "Insufficient info"
+        },
+        {
+          "answer": "Separate incident",
+          "score": 0.9998123049736023,
+          "expected": "Insufficient info"
+        },
+        {
+          "answer": "Different scenario",
+          "score": 0.9272428750991821,
+          "expected": "Insufficient info"
+        }
+      ]
+    },
+    "100:2,3:4": {
+      "decisions": [
+        {
+          "answer": "Separate incident",
+          "score": 0.9982677698135376,
+          "expected": "Insufficient info"
+        },
+        {
+          "answer": "Separate incident",
+          "score": 0.9998123049736023,
+          "expected": "Insufficient info"
+        },
+        {
+          "answer": "Different scenario",
+          "score": 0.9272428750991821,
+          "expected": "Insufficient info"
+        }
+      ]
+    }
+  }
+}

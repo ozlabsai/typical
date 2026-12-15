@@ -1,0 +1,184 @@
+import { useEffect, useRef, useState } from 'react'
+import { CaretDown, SlidersHorizontal, X } from '@phosphor-icons/react'
+import { useLanguage } from './language'
+import { policy, type Report, type Settings, type Thresholds } from './stream'
+import { Button } from './ui/button-clean'
+import { IconButton } from './ui/icon-button-clean'
+
+const controls = [
+  ['merge', 'Automatic grouping', 'Lower matches go to review.', 'Reviews'],
+  [
+    'scenario',
+    'Shared scenario',
+    'Show related incidents on one card. Explicit links stay visible.',
+    'Scenario links',
+  ],
+  ['conflict', 'Conflict alerts', 'Priority reports still raise alerts.', 'Conflict alerts'],
+  ['recipient', 'Recipient suggestions', 'Operators always choose the final recipients.', 'Suggestions'],
+] as const
+
+function preview(reports: Report[], settings: Settings) {
+  const counts: Thresholds = { merge: 0, scenario: 0, conflict: 0, recipient: 0 }
+  for (const report of reports) {
+    const action = policy(report, undefined, settings)
+    if (action.pending) counts.merge++
+    if (action.related && !report.separate) counts.scenario++
+    if (action.reason === 'Conflicting reports') counts.conflict++
+    counts.recipient += report.routing?.centers.filter((c) => c.p >= settings.recipient / 100).length ?? 0
+  }
+  return counts
+}
+
+export function AppliedPolicy({ settings }: { settings: Settings }) {
+  const { t } = useLanguage()
+  return (
+    <details className="text-xs">
+      <summary className="flex items-center gap-1 font-medium">
+        {t('Policy at arrival')} · <bdi>v{settings.version}</bdi>
+        <CaretDown size={14} />
+      </summary>
+      <dl className="mt-2 grid grid-cols-[1fr_auto] gap-y-1 text-zinc-600">
+        {controls.map(([key, name]) => (
+          <div key={key} className="contents">
+            <dt>{t(name)}</dt>
+            <dd dir="ltr">{settings[key]}%</dd>
+          </div>
+        ))}
+      </dl>
+    </details>
+  )
+}
+
+type Props = {
+  current: Settings
+  reports: Report[]
+  replay: boolean
+  apply: (settings: Settings) => boolean
+}
+
+export function PolicyButton(props: Props) {
+  const { t } = useLanguage()
+  const [open, setOpen] = useState(false)
+  const version = props.current.version
+  return (
+    <>
+      <button
+        className="policy-button"
+        aria-haspopup="dialog"
+        title={t('Decision policy')}
+        aria-label={t('Decision policy')}
+        data-edited={version > 1}
+        onClick={() => setOpen(true)}
+      >
+        <SlidersHorizontal size={19} />
+        <span className="hidden sm:inline">{t('Policy')}</span>
+        {version > 1 && <bdi className="hidden sm:inline">v{version}</bdi>}
+      </button>
+      {open && <PolicyEditor {...props} close={() => setOpen(false)} />}
+    </>
+  )
+}
+
+function PolicyEditor({ current, reports, replay, apply, close }: Props & { close: () => void }) {
+  const { t, count } = useLanguage()
+  const dialog = useRef<HTMLDialogElement>(null)
+  const [draft, setDraft] = useState(current)
+  useEffect(() => {
+    dialog.current!.showModal()
+  }, [])
+  const defaults = reports[0].settings!
+  const recent = reports.slice(-20)
+  const before = preview(recent, current)
+  const after = preview(recent, draft)
+  const changed = controls.some(([key]) => draft[key] !== current[key])
+  const stale = draft.version !== current.version
+  return (
+    <dialog ref={dialog} className="policy-editor" aria-label={t('Decision policy')} onCancel={close}>
+      <div className="flex items-center justify-between gap-3 border-b border-zinc-200 px-5 py-3">
+        <h2>
+          {t('Decision policy')} <bdi className="text-sm font-medium text-zinc-500">v{current.version}</bdi>
+        </h2>
+        <IconButton label={t('Close')} icon={<X />} onClick={close} />
+      </div>
+      <div className="overflow-y-auto px-5 py-4 text-sm">
+        <p className="text-zinc-600">
+          {t(
+            'These minimum scores apply to new reports across all scenarios. At 0%, the winning label is enough.'
+          )}{' '}
+          {replay && t('Replay uses the original comparisons and scores.')}
+        </p>
+        <div className="divide-y divide-zinc-100">
+          {controls.map(([key, name, hint]) => (
+            <label key={key} className="py-3">
+              <span className="flex items-center justify-between gap-3">
+                {t(name)}
+                <bdi className="tabular-nums text-teal-800">{draft[key]}%</bdi>
+              </span>
+              <input
+                type="range"
+                min="0"
+                max="100"
+                value={draft[key]}
+                aria-label={t(name)}
+                aria-valuetext={draft[key] + '%'}
+                onChange={(event) => setDraft({ ...draft, [key]: event.target.valueAsNumber })}
+              />
+              <small>{t(hint)}</small>
+            </label>
+          ))}
+        </div>
+        <div className="rounded-xl bg-zinc-50 p-3 text-xs">
+          <b>
+            {t('Preview on recent scores')} · {count(recent.length, 'report')}
+          </b>
+          <table className="mt-1 w-full tabular-nums">
+            <thead>
+              <tr>
+                <td />
+                <th>{t('Current')}</th>
+                <th>{t('Draft')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {controls.map(([key, , , metric]) => (
+                <tr key={key}>
+                  <th scope="row">{t(metric)}</th>
+                  <td>{before[key]}</td>
+                  <td className={before[key] !== after[key] ? 'font-bold text-teal-800' : ''}>
+                    {after[key]}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div className="flex items-center justify-between gap-2 border-t border-zinc-200 px-4 py-3">
+        {stale ? (
+          <>
+            <span role="alert">{t('Policy changed')}</span>
+            <Button onClick={() => setDraft(current)}>{t('Reload settings')}</Button>
+          </>
+        ) : (
+          <>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setDraft({ ...defaults, version: current.version })}
+            >
+              {t('Reset defaults')}
+            </Button>
+            <Button
+              disabled={!changed}
+              onClick={() => {
+                if (apply(draft)) close()
+              }}
+            >
+              {t('Apply to new reports')}
+            </Button>
+          </>
+        )}
+      </div>
+    </dialog>
+  )
+}

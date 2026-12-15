@@ -1,0 +1,36 @@
+{
+  "name": "incident-desk",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --experimental-strip-types live.mjs",
+    "build": "tsc --noEmit && vite build",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "build:browser": "tsc --noEmit && vite build --mode browser && node web/stage.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/geist": "^5.3.1",
+    "@fontsource-variable/heebo": "^5.3.1",
+    "@huggingface/tokenizers": "^0.2.0",
+    "@phosphor-icons/react": "^2.1.10",
+    "idb-keyval": "^6.3.0",
+    "leaflet": "^1.9.4",
+    "motion": "^15.0.2",
+    "onnxruntime-web": "^1.31.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "ws": "^8.23.2"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/leaflet": "^1.9.23",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^5.2.0",
+    "@webgpu/types": "^0.1.74",
+    "tailwindcss": "^4.3.5",
+    "typescript": "5.9",
+    "vite": "^7.3.8",
+    "wrangler": "^4.173.1"
+  }
+}
